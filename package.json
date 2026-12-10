@@ -6,6 +6,11 @@
   "bin": {
     "agentwsmmga": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "build": "tsc"
   },

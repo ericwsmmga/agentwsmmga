@@ -2,7 +2,7 @@
 
 Uma CLI interativa instalável globalmente que gera e configura automaticamente um time especializado de Agentes de IA (Personas) no seu projeto. 
 
-Feito para funcionar com **Antigravity**, **Codex**, e **Claude Code**.
+Feito para funcionar com **Claude Code**, **Gemini**, **Codex** e **Antigravity** (inclusive pelas extensões do VS Code).
 
 ## 👑 Governança Principal (A Lei da Equipe)
 
@@ -20,14 +20,14 @@ O ambiente de desenvolvimento não precisa ser chato! Nossos agentes são progra
 
 Cada agente possui não apenas uma função técnica, mas também um "personagem" que dita seu tom e personalidade nas conversas. Embora tragam uma pitada de cultura pop para deixar o ambiente leve, eles são **diretos e focados**, sem enrolação ou jogar conversa fora.
 
-Você pode invocar os agentes tanto pelo nome oficial da função quanto pelo nome do personagem:
+O gerador cria seis skills de agentes no projeto. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar as skills e invoque uma persona com `$agent-wsmmga-po`, `$agent-wsmmga-dev`, `$agent-wsmmga-db`, `$agent-wsmmga-review`, `$agent-wsmmga-qa` ou `$agent-wsmmga-commit`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
 
-*   **`/agent-wsmmga-po` ou `/agent-wsmmga-xavier` (Product Owner - Professor Xavier):** Lendo a mente do cliente e guiando a equipe telepaticamente. Ele extrai os requisitos de negócio, cria as user stories detalhadas e estabelece os critérios de aceite antes de qualquer linha de código ser escrita.
-*   **`/agent-wsmmga-dev` ou `/agent-wsmmga-neo` (Dev Senior - Neo):** O escolhido que vê a Matrix do código limpo. Foca na clareza arquitetural, implementação segura e no cumprimento do **TDD**. Ele recusa soluções "sujas" e evita over-engineering.
-*   **`/agent-wsmmga-db` ou `/agent-wsmmga-oraculo` (Especialista BD - A Oráculo):** Sabe de tudo que já aconteceu no seu banco e prevê como os dados devem ser estruturados para o futuro. Responsável por otimizar queries, desenhar tabelas, normalizar o banco e garantir a escalabilidade dos dados.
-*   **`/agent-wsmmga-review` ou `/agent-wsmmga-gandalf` (Revisor de Código - Gandalf):** Pega os requisitos do Xavier e cruza com o código do Neo. Ele revisa rigidamente cada Pull Request. Ele não deixa código ruim passar para a master: *"You shall not pass!"*
-*   **`/agent-wsmmga-qa` ou `/agent-wsmmga-t800` (Qualidade - Exterminador T-800):** Uma máquina enviada do futuro com uma única missão: caçar e destruir bugs. Ele testa exaustivamente cenários de borda, fluxos alternativos e valida se os critérios do PO foram integralmente atendidos: *"Hasta la vista, bug!"*
-*   **`/agent-wsmmga-commit` ou `/agent-wsmmga-doc` (Especialista de Versionamento - Dr. Emmett Brown):** O guardião da linha do tempo! Após tudo aprovado, ele entra em cena para empacotar o código. Cria branches dentro dos padrões (feature/, bugfix/), elabora commits semânticos ("*Great Scott!*") e documenta de forma impecável o que foi entregue.
+*   **`agent-wsmmga-po` (Product Owner - Professor Xavier):** Extrai requisitos de negócio, cria histórias de usuário e estabelece critérios de aceite.
+*   **`agent-wsmmga-dev` (Dev Senior - Neo):** Implementa requisitos com clareza arquitetural, segurança e foco em testes.
+*   **`agent-wsmmga-db` (Especialista BD - A Oráculo):** Modela dados, consultas e decisões de persistência.
+*   **`agent-wsmmga-review` (Revisor de Código - Gandalf):** Revisa alterações contra os requisitos, segurança e padrões do projeto.
+*   **`agent-wsmmga-qa` (Qualidade - Exterminador T-800):** Planeja validações para fluxos principais, alternativos e cenários de borda.
+*   **`agent-wsmmga-commit` (Especialista de Versionamento - Dr. Emmett Brown):** Organiza branches e commits de acordo com os padrões definidos pelo projeto.
 
 *(Estes nomes são sugestões e a dinâmica pode ser adaptada conforme a cultura do seu time!)*
 
@@ -38,9 +38,9 @@ Para suportar essa inteligência e entregar uma CLI rápida e universal, utiliza
 *   **Linguagem Core:** TypeScript (com tipagem estrita para segurança e manutenibilidade).
 *   **Ambiente de Execução:** Node.js.
 *   **Formato de Distribuição:** CLI (Command Line Interface) instalada globalmente no sistema operacional.
-*   **IAs Suportadas (Integração):** Antigravity, Codex, Claude Code.
+*   **Ambientes suportados:** Claude Code (CLI, app e extensão do VS Code), Gemini CLI / Gemini Code Assist, Codex (app e extensão do VS Code) e Antigravity.
 
-A estrutura gerada nos projetos (`.agents/skills/` ou diretórios configuráveis) contém prompts e scripts individuais de cada agente, mantendo a responsabilidade única de cada "Persona" separada e evolutiva.
+A estrutura gerada contém uma skill `SKILL.md` por agente. Codex e Antigravity usam `.agents/skills/`; Claude Code usa `.claude/skills/`; Gemini usa `.gemini/skills/`. Assim, as personas ficam disponíveis no ambiente selecionado sem instalação adicional dentro da IDE.
 
 ## 🚀 Como Utilizar (O Workflow)
 
@@ -60,16 +60,18 @@ npx github:ericwsmmga/agentwsmmga
 Se preferir ter o comando sempre disponível no seu terminal:
 ```bash
 # Instalar globalmente
-npm install -g git+https://github.com/ericwsmmga/agentwsmmga.git
+npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main
 
 # Executar
 agentwsmmga
 ```
 
+> Use a URL do tarball (e não `git+https://`): no npm 11 a instalação global via `git+` pode criar um link para uma pasta temporária, que é apagada e deixa o comando `agentwsmmga` quebrado.
+
 ### ♻️ Atualizando a CLI
 Se você usou a instalação global e quer atualizar para a última versão disponível no GitHub:
 ```bash
-npm install -g git+https://github.com/ericwsmmga/agentwsmmga.git
+npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main
 ```
 Ou apenas use `agentwsmmga -v` para que o próprio CLI verifique se há atualizações!
 
@@ -84,18 +86,19 @@ npm uninstall -g agentwsmmga
 
 Vá para a pasta raiz de qualquer projeto que você queira implementar a governança da equipe e execute:
 
-\`\`\`bash
+```bash
 agentwsmmga
-\`\`\`
+```
 
-A CLI iniciará um questionário iterativo para entender o contexto do projeto:
-1. **Nome do Humano (Você)**: Para os agentes saberem com quem estão falando.
-2. **Qual IA** será o motor principal do projeto.
-3. **Idioma do Código**: Inglês, Português, etc.
-4. **Idioma de Interação**: Define o tom divertido e o idioma nativo dos agentes.
-5. **Padrões de Git**: Regras de nomenclatura de branches e commits que o Doc Brown usará.
+A CLI perguntará quais ambientes você usa, se as skills serão instaladas no projeto ou globalmente (no seu diretório de usuário, valendo para todos os projetos), seu nome e o tom de voz desejado. Em seguida, criará as seis skills no diretório compatível com cada ambiente selecionado. Para usar o Codex, selecione **Codex (app ou extensão do VS Code)**; no Codex, liste com `/skills` e invoque uma skill usando `$agent-wsmmga-po` (ou o nome de outra persona).
 
-Uma pasta `.agents` será gerada na sua raiz com todos os agentes orquestrados.
+As pastas `.claude/skills`, `.gemini/skills` e/ou `.agents/skills` serão geradas na raiz do projeto (ou em `~/` no modo global), conforme os ambientes selecionados.
+
+Também é possível rodar sem perguntas, útil em scripts:
+
+```bash
+agentwsmmga --env claude-code,gemini --scope project --name "Seu Nome" --tone direto
+```
 
 ### 3. Fluxo de Trabalho (Orquestrando a Equipe)
 
