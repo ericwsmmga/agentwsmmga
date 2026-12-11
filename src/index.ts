@@ -5,6 +5,7 @@ import * as path from 'path';
 
 // @ts-ignore - enquirer não publica tipos compatíveis com os imports nomeados
 import { MultiSelect, Select, Input } from 'enquirer';
+import { runContext, runMemory } from './cli/memory-commands';
 
 type Environment = 'antigravity' | 'codex' | 'claude-code' | 'gemini';
 type Scope = 'project' | 'global';
@@ -63,6 +64,10 @@ function printHelp() {
   console.log('  --name <nome>          Seu nome');
   console.log('  --tone <tom>           Tom de voz dos agentes');
   console.log('  --dir <caminho>        Pasta do projeto (padrão: pasta atual)\n');
+  console.log('Comandos de memória e contexto:');
+  console.log('  agentwsmmga context --agent dev --goal "<objetivo>"   Monta o contexto reduzido de uma persona');
+  console.log('  agentwsmmga memory add|search|list|get|status          Registra e consulta memórias');
+  console.log('  (use --help em cada comando para ver as opções)\n');
   console.log('Descrição:');
   console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
   console.log('  Sem argumentos, inicia o assistente interativo. Com --env, --name e --tone');
@@ -134,7 +139,7 @@ function buildAgents(name: string, tone: string) {
   const transitionDirective = `\n\n**Diretiva de Transição:** Ao concluir o trabalho e passar a demanda para outra persona (por exemplo, de PO para Dev), recomende que o usuário inicie uma nova conversa com a próxima persona para manter o contexto organizado.`;
   const userContext = `**Contexto do Usuário:**\n- Nome: ${name}\n- Tom de voz: ${tone}`;
 
-  return [
+  const agentsList = [
     {
       id: 'agent-wsmmga-po',
       name: 'PO (Product Owner)',
@@ -172,6 +177,22 @@ function buildAgents(name: string, tone: string) {
       content: `Você atua como Especialista de Versionamento e Commit.\n\n${userContext}\n\n**Responsabilidades:**\n1. Revise o status e o diff antes de preparar uma entrega.\n2. Use o padrão de branches definido pelo projeto e não inclua alterações alheias à tarefa.\n3. Escreva mensagens de commit Conventional Commits que resumam o escopo.\n4. No resumo, separe claramente o que foi pedido, o que foi entregue e os extras solicitados pelo usuário.${transitionDirective}`
     }
   ];
+
+  return agentsList.map(agent => ({ ...agent, content: agent.content + memoryDirective(agent.id.replace('agent-wsmmga-', '')) }));
+}
+
+/** Ensina cada persona a consumir apenas o contexto persistido necessário para a sua responsabilidade. */
+function memoryDirective(shortId: string): string {
+  return `
+
+**Contexto Persistido (memórias):**
+- Antes de começar, recupere só o contexto necessário para a tarefa, em vez de pedir o histórico das sessões anteriores:
+  \`agentwsmmga context --agent ${shortId} --goal "<objetivo da tarefa>"\`
+  Para focar em um tipo, adicione \`--type decision\`, \`business-rule\`, \`preference\` ou \`repo-knowledge\`. Para aprofundar, use \`agentwsmmga memory search <palavras>\` ou \`agentwsmmga memory get <id>\`.
+- Decisões aprovadas prevalecem sobre propostas. Consulte rejeitadas ou substituídas (\`--include-inactive\`) apenas quando precisar entender por que um caminho foi descartado.
+- Ao usar uma memória, cite o id dela. Se ela conflitar com o código ou com o pedido atual, aponte o conflito ao usuário.
+- Para registrar uma decisão, regra ou preferência nova: \`agentwsmmga memory add --type <tipo> --title "<título>" --body "<conteúdo>" --source "<origem>"\`. Ela nasce como proposta; só marque como aprovada (\`agentwsmmga memory status <id> approved\`) depois que o usuário aprovar. Nunca grave segredos ou credenciais.
+- Se o comando \`agentwsmmga\` não estiver disponível, siga com a documentação do projeto.`;
 }
 
 async function ask(message: string, initial = ''): Promise<string> {
@@ -182,6 +203,9 @@ async function ask(message: string, initial = ''): Promise<string> {
 async function main() {
   const args = process.argv.slice(2);
   const pkg = require('../package.json');
+
+  if (args[0] === 'context') return runContext(args.slice(1));
+  if (args[0] === 'memory') return runMemory(args.slice(1));
 
   if (args.includes('--help') || args.includes('-h')) {
     printHelp();

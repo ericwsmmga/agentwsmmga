@@ -100,7 +100,19 @@ Também é possível rodar sem perguntas, útil em scripts:
 agentwsmmga --env claude-code,gemini --scope project --name "Seu Nome" --tone direto
 ```
 
-### 3. Fluxo de Trabalho (Orquestrando a Equipe)
+### 3. Memória e Contexto dos Agentes
+
+As personas guardam decisões arquiteturais, regras de negócio, preferências e conhecimento do repositório em `.agentwsmmga/memory/` (no projeto) e `~/.agentwsmmga/memory/` (preferências globais). No início de uma tarefa, cada persona pede só o contexto da sua responsabilidade, sem carregar o histórico das sessões anteriores:
+
+```bash
+agentwsmmga context --agent db --goal "criar tabela de cancelamento de pedidos"
+agentwsmmga memory search cancelamento
+agentwsmmga memory add --type decision --title "Usar PostgreSQL" --body "..." --source "docs/adr/001.md"
+```
+
+Decisões aprovadas têm prioridade; rejeitadas e substituídas só aparecem com `--include-inactive`; todo item traz a origem. Veja o guia completo em [docs/context-retrieval.md](docs/context-retrieval.md).
+
+### 4. Fluxo de Trabalho (Orquestrando a Equipe)
 
 O segredo do sucesso do ecossistema é o fluxo de trabalho imutável. Para o time gerar o melhor resultado possível, orquestre a chamada desses agentes na ordem certa:
 

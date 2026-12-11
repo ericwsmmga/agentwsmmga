@@ -1,0 +1,207 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { buildContext, renderContextMarkdown, scoreMemories, tokenize } from '../context/engine';
+import { addMemory, findMemory, loadMemories, resolveRepo, setMemoryStatus } from '../memory/store';
+import {
+  MEMORY_STATUSES, MEMORY_TYPES, MemoryStatus, MemoryType,
+  TYPE_LABELS, isMemoryStatus, isMemoryType
+} from '../memory/types';
+import { parseArgs, splitList } from './args';
+
+function parseTypes(value: string | undefined): MemoryType[] | undefined {
+  const list = splitList(value);
+  if (!list.length) return undefined;
+  const invalid = list.filter(t => !isMemoryType(t));
+  if (invalid.length) throw new Error(`Tipo(s) inválido(s): ${invalid.join(', ')}. Use: ${MEMORY_TYPES.join(', ')}`);
+  return list as MemoryType[];
+}
+
+function parseStatuses(value: string | undefined): MemoryStatus[] | undefined {
+  const list = splitList(value);
+  if (!list.length) return undefined;
+  const invalid = list.filter(s => !isMemoryStatus(s));
+  if (invalid.length) throw new Error(`Status inválido(s): ${invalid.join(', ')}. Use: ${MEMORY_STATUSES.join(', ')}`);
+  return list as MemoryStatus[];
+}
+
+function printWarnings(warnings: string[]) {
+  for (const w of warnings) console.error(`aviso: ${w}`);
+}
+
+export function printContextHelp() {
+  console.log(`
+Uso: agentwsmmga context --agent <persona> [opções]
+
+Monta um contexto reduzido e relevante para uma persona, a partir das memórias persistidas.
+
+Opções:
+  --agent <id>          Persona: po, dev, db, review, qa, commit (ou agent-wsmmga-<id>)
+  --goal <texto>        Objetivo da tarefa; usado para buscar memórias relacionadas
+  --type <lista>        Tipos necessários: ${MEMORY_TYPES.join(', ')}
+                        (padrão: os tipos que a persona costuma precisar)
+  --keywords <lista>    Palavras-chave extras, separadas por vírgula
+  --repo <caminho>      Repositório (padrão: pasta atual)
+  --include-inactive    Inclui decisões rejeitadas e substituídas
+  --limit <n>           Máximo de memórias
+  --format <md|json>    Formato de saída (padrão: md)
+`);
+}
+
+export function printMemoryHelp() {
+  console.log(`
+Uso: agentwsmmga memory <comando> [opções]
+
+Comandos:
+  add       Registra uma memória
+            --type <${MEMORY_TYPES.join('|')}> --title <texto>
+            --body <texto> | --body-file <arquivo>
+            [--status proposed|approved] [--tags a,b] [--agents dev,db]
+            [--source <origem>] [--supersedes <id,...>] [--global]
+  search    Busca por palavras-chave: memory search <palavras> [--type] [--status] [--include-inactive]
+  list      Lista memórias: [--type] [--status] [--include-inactive]
+  get       Mostra uma memória completa: memory get <id>
+  status    Altera o status: memory status <id> <${MEMORY_STATUSES.join('|')}> [--by <id-substituto>]
+
+Opções comuns:
+  --repo <caminho>      Repositório (padrão: pasta atual)
+  --format <md|json>    Formato de saída (padrão: md)
+
+As memórias do repositório ficam em .agentwsmmga/memory/ e as globais em ~/.agentwsmmga/memory/.
+`);
+}
+
+export function runContext(args: string[]) {
+  const parsed = parseArgs(args, ['include-inactive', 'help']);
+  if (parsed.booleans.has('help')) return printContextHelp();
+
+  const agent = parsed.flags.agent;
+  if (!agent) throw new Error('Informe a persona com --agent (ex: --agent dev). Veja: agentwsmmga context --help');
+
+  const limit = parsed.flags.limit ? Number(parsed.flags.limit) : undefined;
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error('--limit deve ser um inteiro positivo.');
+
+  const ctx = buildContext({
+    agent,
+    repo: resolveRepo(parsed.flags.repo),
+    goal: parsed.flags.goal ?? parsed.positional.join(' '),
+    types: parseTypes(parsed.flags.type),
+    keywords: splitList(parsed.flags.keywords),
+    includeInactive: parsed.booleans.has('include-inactive'),
+    limit
+  });
+
+  printWarnings(ctx.warnings);
+  if (parsed.flags.format === 'json') {
+    console.log(JSON.stringify(ctx, null, 2));
+  } else {
+    process.stdout.write(renderContextMarkdown(ctx));
+  }
+}
+
+function summaryLine(m: { id: string; type: MemoryType; status: MemoryStatus; title: string; scope: string; source: string }) {
+  const origin = m.source ? ` — origem: ${m.source}` : '';
+  return `- [${m.status}] ${m.title} (${TYPE_LABELS[m.type]}, ${m.scope}) \`${m.id}\`${origin}`;
+}
+
+export function runMemory(args: string[]) {
+  const [command, ...rest] = args;
+  const parsed = parseArgs(rest, ['include-inactive', 'global', 'help']);
+  if (!command || command === 'help' || command === '--help' || parsed.booleans.has('help')) return printMemoryHelp();
+
+  const repo = resolveRepo(parsed.flags.repo);
+  const json = parsed.flags.format === 'json';
+
+  switch (command) {
+    case 'add': {
+      const type = parsed.flags.type;
+      if (!type || !isMemoryType(type)) throw new Error(`Informe --type: ${MEMORY_TYPES.join(', ')}`);
+      const status = parsed.flags.status ?? 'proposed';
+      if (!isMemoryStatus(status)) throw new Error(`Status inválido: ${status}`);
+      const body = parsed.flags['body-file']
+        ? fs.readFileSync(path.resolve(parsed.flags['body-file']), 'utf8')
+        : (parsed.flags.body ?? '');
+      const memory = addMemory(repo, {
+        type,
+        status,
+        title: parsed.flags.title ?? '',
+        body,
+        tags: splitList(parsed.flags.tags),
+        agents: splitList(parsed.flags.agents),
+        source: parsed.flags.source,
+        supersedes: splitList(parsed.flags.supersedes),
+        scope: parsed.booleans.has('global') ? 'global' : 'repo'
+      });
+      if (json) return console.log(JSON.stringify(memory, null, 2));
+      console.log(`Memória registrada: ${memory.id}\nArquivo: ${memory.file}`);
+      if (memory.status === 'proposed') {
+        console.log('Status: proposed. Depois da aprovação do usuário, rode: agentwsmmga memory status ' + memory.id + ' approved');
+      }
+      return;
+    }
+
+    case 'search': {
+      const query = parsed.positional.join(' ') || parsed.flags.q || '';
+      const terms = tokenize(query);
+      if (!terms.length) throw new Error('Informe palavras-chave: agentwsmmga memory search <palavras>');
+      const { memories, warnings } = loadMemories(repo);
+      printWarnings(warnings);
+      const results = scoreMemories(memories, terms, {
+        types: parseTypes(parsed.flags.type),
+        statuses: parseStatuses(parsed.flags.status),
+        includeInactive: parsed.booleans.has('include-inactive'),
+        requireMatch: true
+      }).filter(r => r.matchedTerms.length > 0);
+      const limit = Number(parsed.flags.limit ?? 20);
+      const top = results.slice(0, limit);
+      if (json) return console.log(JSON.stringify(top.map(r => ({ ...r.memory, score: r.score, matchedTerms: r.matchedTerms })), null, 2));
+      if (!top.length) return console.log('Nenhuma memória encontrada.');
+      top.forEach(r => console.log(summaryLine(r.memory)));
+      return;
+    }
+
+    case 'list': {
+      const { memories, warnings } = loadMemories(repo);
+      printWarnings(warnings);
+      const types = parseTypes(parsed.flags.type);
+      const statuses = parseStatuses(parsed.flags.status)
+        ?? (parsed.booleans.has('include-inactive') ? undefined : ['approved', 'proposed'] as MemoryStatus[]);
+      const list = memories
+        .filter(m => (!types || types.includes(m.type)) && (!statuses || statuses.includes(m.status)))
+        .sort((a, b) => b.updated.localeCompare(a.updated));
+      if (json) return console.log(JSON.stringify(list, null, 2));
+      if (!list.length) return console.log('Nenhuma memória registrada.');
+      list.forEach(m => console.log(summaryLine(m)));
+      return;
+    }
+
+    case 'get': {
+      const id = parsed.positional[0];
+      if (!id) throw new Error('Informe o id: agentwsmmga memory get <id>');
+      const memory = findMemory(repo, id);
+      if (!memory) throw new Error(`Memória não encontrada: ${id}`);
+      if (json) return console.log(JSON.stringify(memory, null, 2));
+      console.log(`# ${memory.title}\n`);
+      console.log(`- id: ${memory.id}\n- tipo: ${TYPE_LABELS[memory.type]}\n- status: ${memory.status}\n- escopo: ${memory.scope}`);
+      if (memory.source) console.log(`- origem: ${memory.source}`);
+      if (memory.tags.length) console.log(`- tags: ${memory.tags.join(', ')}`);
+      if (memory.agents.length) console.log(`- personas: ${memory.agents.join(', ')}`);
+      if (memory.supersedes.length) console.log(`- substitui: ${memory.supersedes.join(', ')}`);
+      if (memory.supersededBy) console.log(`- substituída por: ${memory.supersededBy}`);
+      console.log(`- arquivo: ${memory.file}\n- atualizada: ${memory.updated}\n\n${memory.body}`);
+      return;
+    }
+
+    case 'status': {
+      const [id, status] = parsed.positional;
+      if (!id || !status || !isMemoryStatus(status)) {
+        throw new Error(`Uso: agentwsmmga memory status <id> <${MEMORY_STATUSES.join('|')}> [--by <id>]`);
+      }
+      const memory = setMemoryStatus(repo, id, status, parsed.flags.by);
+      console.log(`Memória ${memory.id} agora está como ${memory.status}.`);
+      return;
+    }
+
+    default:
+      throw new Error(`Comando desconhecido: memory ${command}. Veja: agentwsmmga memory --help`);
+  }
+}
