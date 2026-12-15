@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { parseFrontmatter, serializeFrontmatter } from './frontmatter';
 import {
-  Memory, MemoryScope, MemoryStatus, MemoryType,
+  Memory, MemoryScope, MemoryStatus, MemoryType, REPO_ONLY_TYPES, TYPE_LABELS,
   isMemoryStatus, isMemoryType, normalizeAgent, typePrefix
 } from './types';
 
@@ -188,8 +188,8 @@ export interface NewMemory {
 export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
   if (!input.title.trim()) throw new Error('Informe um título (--title).');
   if (!input.body.trim()) throw new Error('Informe o conteúdo da memória (--body ou --body-file).');
-  if (input.type === 'repo-knowledge' && input.scope === 'global') {
-    throw new Error('Conhecimento do repositório não pode ser global.');
+  if (REPO_ONLY_TYPES.includes(input.type) && input.scope === 'global') {
+    throw new Error(`O tipo ${input.type} (${TYPE_LABELS[input.type]}) é específico do repositório e não pode ser global.`);
   }
 
   const scope = input.scope ?? 'repo';

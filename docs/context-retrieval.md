@@ -45,9 +45,9 @@ Banco relacional PostgreSQL 16 com migrações via Prisma.
 
 | Campo | Significado |
 | --- | --- |
-| `type` | `decision` (decisão arquitetural), `business-rule` (regra de negócio), `preference` (preferência) ou `repo-knowledge` (conhecimento específico do repositório; não pode ser global). |
+| `type` | `decision` (decisão arquitetural), `business-rule` (regra de negócio), `preference` (preferência), `repo-knowledge` (conhecimento específico do repositório), `game-design` (pilares, fantasia do jogador, core loop, mecânicas aprovadas) ou `tuning` (números de balanceamento, curvas, custos). `repo-knowledge` e `tuning` não podem ser globais. |
 | `status` | `approved`, `proposed`, `rejected` ou `superseded`. Uma memória nova nasce como `proposed`. |
-| `agents` | Personas para as quais a memória vale (`po`, `dev`, `db`, `review`, `qa`, `commit`). Vazio = todas. |
+| `agents` | Personas para as quais a memória vale (`po`, `dev`, `db`, `review`, `qa`, `commit`, `gd`, `systems`, `playtest`). Vazio = todas. |
 | `source` | Origem da informação: arquivo, PR, issue ou reunião. Aparece sempre no contexto. |
 | `supersedes` | IDs que esta memória substitui. Quando ela é aprovada, as antigas passam a `superseded`. |
 
@@ -67,6 +67,8 @@ agentwsmmga memory list --type decision          # decisões arquiteturais
 agentwsmmga memory list --type business-rule     # regras de negócio
 agentwsmmga memory list --type preference        # preferências (repo + globais)
 agentwsmmga memory list --type repo-knowledge    # conhecimento do repositório
+agentwsmmga memory list --type game-design       # design do jogo (pack game)
+agentwsmmga memory list --type tuning            # tuning e balanceamento (pack game)
 ```
 
 ### Consultar decisões rejeitadas e substituídas
@@ -114,11 +116,16 @@ Entradas:
 | Persona | Tipos | Temas priorizados | Limite |
 | --- | --- | --- | --- |
 | `po` | regras de negócio, decisões, preferências | requisito, negócio, escopo, produto | 8 |
-| `dev` | decisões, regras, conhecimento do repo, preferências | arquitetura, código, padrão, api, teste | 10 |
+| `dev` | decisões, regras, conhecimento do repo, preferências, design do jogo | arquitetura, código, padrão, api, teste | 10 |
 | `db` | decisões, regras, conhecimento do repo | banco, dados, schema, query, migração | 8 |
 | `review` | decisões, regras, preferências, conhecimento do repo | padrão, segurança, arquitetura, teste | 10 |
-| `qa` | regras, decisões, conhecimento do repo | teste, qualidade, regra, validação | 8 |
+| `qa` | regras, decisões, conhecimento do repo, design do jogo | teste, qualidade, regra, validação | 8 |
 | `commit` | preferências, conhecimento do repo | git, branch, commit, release | 6 |
+| `gd` (pack game) | design do jogo, decisões, preferências | pilar, loop, mecânica, jogador, progressão, nível, narrativa | 8 |
+| `systems` (pack game) | tuning, design do jogo, decisões | economia, balanceamento, curva, recurso, dificuldade, recompensa | 8 |
+| `playtest` (pack game) | design do jogo, tuning, conhecimento do repo | feel, feedback, ritmo, input, confusão, diversão | 6 |
+
+`tuning` fica fora do `dev` e do `qa` de propósito: números mudam muito e só interessam a quem balanceia ou avalia o feel.
 
 Os perfis ficam em [`src/context/profiles.ts`](../src/context/profiles.ts).
 

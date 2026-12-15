@@ -14,7 +14,7 @@ exports.AGENT_PROFILES = {
     dev: {
         id: 'dev',
         label: 'Dev Senior',
-        types: ['decision', 'business-rule', 'repo-knowledge', 'preference'],
+        types: ['decision', 'business-rule', 'repo-knowledge', 'preference', 'game-design'],
         focusTags: ['arquitetura', 'codigo', 'padrao', 'api', 'stack', 'teste', 'seguranca'],
         limit: 10,
         budget: 5000
@@ -38,7 +38,7 @@ exports.AGENT_PROFILES = {
     qa: {
         id: 'qa',
         label: 'Analista QA',
-        types: ['business-rule', 'decision', 'repo-knowledge'],
+        types: ['business-rule', 'decision', 'repo-knowledge', 'game-design'],
         focusTags: ['teste', 'qualidade', 'regra', 'validacao', 'borda'],
         limit: 8,
         budget: 4000
@@ -50,6 +50,31 @@ exports.AGENT_PROFILES = {
         focusTags: ['git', 'branch', 'commit', 'release', 'versionamento', 'changelog'],
         limit: 6,
         budget: 2500
+    },
+    // Pack game: perfis enxutos para economizar contexto. tuning fica só com quem balanceia.
+    gd: {
+        id: 'gd',
+        label: 'Game Designer',
+        types: ['game-design', 'decision', 'preference'],
+        focusTags: ['pilar', 'loop', 'mecanica', 'jogador', 'progressao', 'nivel', 'narrativa'],
+        limit: 8,
+        budget: 4000
+    },
+    systems: {
+        id: 'systems',
+        label: 'Designer de Sistemas e Economia',
+        types: ['tuning', 'game-design', 'decision'],
+        focusTags: ['economia', 'balanceamento', 'curva', 'recurso', 'dificuldade', 'recompensa'],
+        limit: 8,
+        budget: 4000
+    },
+    playtest: {
+        id: 'playtest',
+        label: 'Playtest e Game Feel',
+        types: ['game-design', 'tuning', 'repo-knowledge'],
+        focusTags: ['feel', 'feedback', 'ritmo', 'input', 'confusao', 'diversao'],
+        limit: 6,
+        budget: 3000
     }
 };
 /** Perfil usado quando o agente informado não é uma das personas conhecidas. */
