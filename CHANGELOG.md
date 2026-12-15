@@ -1,3 +1,15 @@
+# [1.3.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.2.1...v1.3.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* corrige geração de skills e adiciona suporte a Gemini e Claude Code ([5767c37](https://github.com/ericwsmmga/agentwsmmga/commit/5767c37f8e95dbf8d2c2087b023269a0205593f6))
+
+
+### Features
+
+* adiciona memória persistida e recuperação de contexto por persona ([45becf3](https://github.com/ericwsmmga/agentwsmmga/commit/45becf3141df31caea38a8206c728687e97ab955))
+
 ## [1.2.1](https://github.com/ericwsmmga/agentwsmmga/compare/v1.2.0...v1.2.1) (2026-10-21)
 
 
