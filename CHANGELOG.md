@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.5.0...v1.6.0) (2026-12-16)
+
+
+### Features
+
+* adiciona auditoria e orquestração de melhorias ao pack games ([7888db7](https://github.com/ericwsmmga/agentwsmmga/commit/7888db7db0c3006a09db118d6266e0ee709d2c78))
+
 # [1.5.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.4.0...v1.5.0) (2026-12-16)
 
 
