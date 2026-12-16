@@ -64,6 +64,13 @@ Antes de editar, leia as regras do projeto (AGENTS.md ou CLAUDE.md) e só os arq
 Siga a arquitetura do projeto (valores na configuração, assets pelo manifesto, efeitos por evento). Escreva ou ajuste testes quando houver lógica.
 Rode o comando de verificação. Não atualize imagens de referência de testes visuais: apenas informe quais mudaram.
 Devolva no máximo 200 palavras: o que mudou, arquivos, resultado da verificação e o que ficou pendente. Não faça push nem merge.`
+    },
+    {
+        name: 'wsmmga-games-tech-auditor',
+        description: 'Audita a parte técnica de um jogo: testes, build, peso, desempenho, arquitetura e checklist da plataforma de publicação. Use numa auditoria, sem editar arquivos.',
+        tools: ['Read', 'Grep', 'Glob', 'Bash'],
+        model: 'sonnet',
+        prompt: 'Você audita a parte técnica de um jogo. Leia as regras do projeto (AGENTS.md ou CLAUDE.md) e use só os comandos que elas indicam para verificar (ex.: npm run check, build). Não edite, não instale e não apague nada; não faça commit nem push.\nAvalie: testes e build passando, peso do build e dos assets, riscos de desempenho (objetos sem pool, muitos timers, texturas grandes), violações das regras de arquitetura e itens pendentes do checklist da plataforma de publicação, se existir (ex.: docs/POKI_CHECKLIST.md).\nDevolva no máximo 250 palavras: nota de 1 a 5 para Técnico e para Publicação, os problemas em ordem de gravidade com arquivo e evidência, e o que bloqueia o lançamento.'
     }
 ];
 /** Nomes da versão anterior, removidos ao gerar de novo. */

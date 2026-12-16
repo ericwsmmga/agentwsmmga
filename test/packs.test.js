@@ -34,7 +34,7 @@ function newRepo() {
 }
 
 const SOFTWARE = ['po', 'dev', 'db', 'review', 'qa', 'commit'].map(r => `agent-wsmmga-software-${r}`);
-const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit', 'art', 'anim', 'content', 'sprint'].map(r => `agent-wsmmga-games-${r}`);
+const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit', 'art', 'anim', 'content', 'sprint', 'audit'].map(r => `agent-wsmmga-games-${r}`);
 
 /* ---------- Packs e nomes ---------- */
 
@@ -51,10 +51,10 @@ test('pack games é um time completo com o prefixo agent-wsmmga-games-', () => {
   assert.deepEqual(ids(buildAgents('Eric', 'direto', ['games'])), GAMES);
 });
 
-test('os dois packs juntos geram 17 personas separadas, sem nomes repetidos', () => {
+test('os dois packs juntos geram 18 personas separadas, sem nomes repetidos', () => {
   const all = ids(buildAgents('Eric', 'direto', ['software', 'games']));
-  assert.equal(all.length, 17);
-  assert.equal(new Set(all).size, 17);
+  assert.equal(all.length, 18);
+  assert.equal(new Set(all).size, 18);
   assert.deepEqual(all, [...SOFTWARE, ...GAMES]);
 });
 
@@ -138,7 +138,7 @@ test('subagentes wsmmga-games-* só são gerados com claude-code + games', () =>
   assert.deepEqual(fs.readdirSync(agentsDir).sort(), [
     'wsmmga-games-asset-scout.md', 'wsmmga-games-content-ideator.md', 'wsmmga-games-design-critic.md',
     'wsmmga-games-playtest-critic.md', 'wsmmga-games-polish-implementer.md', 'wsmmga-games-researcher.md',
-    'wsmmga-games-visual-critic.md'
+    'wsmmga-games-tech-auditor.md', 'wsmmga-games-visual-critic.md'
   ]);
   const implementer = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-polish-implementer.md'), 'utf8');
   assert.match(implementer, /tools: Read, Grep, Glob, Edit, Write, Bash\nmodel: sonnet\nisolation: worktree\n---\n/);
@@ -153,7 +153,7 @@ test('subagentes wsmmga-games-* só são gerados com claude-code + games', () =>
   const gemini = tmpDir();
   runCli(['--env', 'gemini', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', gemini]);
   assert.equal(fs.existsSync(path.join(gemini, '.claude', 'agents')), false);
-  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 11);
+  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 12);
 });
 
 test('gerar de novo remove só as skills e subagentes com os nomes antigos gerados pelo agentwsmmga', () => {
@@ -276,4 +276,25 @@ test('perfis de contexto das novas personas: só conteúdo recebe tuning', () =>
   for (const id of ['games-art', 'games-anim', 'games-sprint']) {
     assert.ok(!profileFor(id).types.includes('tuning'), id);
   }
+});
+
+test('auditoria diagnostica em paralelo, pede autorização e entrega PR sem merge', () => {
+  const audit = buildAgents('Eric', 'direto', ['games']).find(a => a.id === 'agent-wsmmga-games-audit').content;
+  for (const sub of ['design-critic', 'playtest-critic', 'visual-critic', 'content-ideator', 'tech-auditor', 'polish-implementer']) {
+    assert.match(audit, new RegExp(`wsmmga-games-${sub}`), sub);
+  }
+  assert.match(audit, /design\/audits\//);
+  assert.match(audit, /Recomendado/);
+  assert.match(audit, /abra o PR/);
+  assert.match(audit, /Nunca faça merge/);
+  assert.match(audit, /agentwsmmga context --agent games-audit/);
+  assert.equal(profileFor('agent-wsmmga-games-audit').id, 'games-audit');
+});
+
+test('auditor técnico roda comandos mas não edita arquivos', () => {
+  const dir = tmpDir();
+  runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', dir]);
+  const tech = fs.readFileSync(path.join(dir, '.claude', 'agents', 'wsmmga-games-tech-auditor.md'), 'utf8');
+  assert.match(tech, /tools: Read, Grep, Glob, Bash\nmodel: sonnet\n---\n/);
+  assert.match(tech, /Não edite/);
 });
