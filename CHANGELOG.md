@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.8.0...v1.9.0) (2026-12-16)
+
+
+### Features
+
+* remove e reinstala os agentes pelo painel ([040aeb5](https://github.com/ericwsmmga/agentwsmmga/commit/040aeb5bc9f67950764b370b7c92665cb25dc213))
+
 # [1.8.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.7.0...v1.8.0) (2026-12-16)
 
 
