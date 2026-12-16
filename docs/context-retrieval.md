@@ -143,6 +143,7 @@ Entradas:
 | `games-anim` | design do jogo, decisões, conhecimento do repo | animação, efeito, partícula, juice | 6 |
 | `games-content` | design do jogo, tuning, decisões | conteúdo, inimigo, arma, evento, progressão | 8 |
 | `games-sprint` | design do jogo, decisões, preferências | arte, animação, conteúdo, polimento | 6 |
+| `games-audit` | design do jogo, decisões, conhecimento do repo, preferências | auditoria, melhoria, prioridade, lançamento | 8 |
 
 Cada persona recebe só as memórias do próprio pack e as compartilhadas: o `software-dev` nunca vê a engine do jogo, e o `games-dev` nunca vê as regras de negócio do sistema web. `tuning` fica fora do `games-dev` e do `games-qa` de propósito: números mudam muito e só interessam a quem balanceia ou avalia o feel.
 

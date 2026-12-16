@@ -72,7 +72,10 @@ const GAMES: AgentProfile[] = [
     focusTags: ['conteudo', 'inimigo', 'arma', 'evento', 'mapa', 'progressao', 'desafio'], limit: 8, budget: 4000 },
   { id: 'games-sprint', label: 'Sprint de Polimento em Paralelo', pack: 'games',
     types: ['game-design', 'decision', 'preference'],
-    focusTags: ['arte', 'animacao', 'conteudo', 'polimento', 'prioridade'], limit: 6, budget: 3000 }
+    focusTags: ['arte', 'animacao', 'conteudo', 'polimento', 'prioridade'], limit: 6, budget: 3000 },
+  { id: 'games-audit', label: 'Auditor e Orquestrador de Melhorias', pack: 'games',
+    types: ['game-design', 'decision', 'repo-knowledge', 'preference'],
+    focusTags: ['auditoria', 'melhoria', 'prioridade', 'lancamento', 'qualidade', 'pendente'], limit: 8, budget: 4000 }
 ];
 
 export const AGENT_PROFILES: Record<string, AgentProfile> = Object.fromEntries(
