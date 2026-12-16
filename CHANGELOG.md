@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.7.0...v1.8.0) (2026-12-16)
+
+
+### Features
+
+* separa a atividade do painel por projeto ([1e15202](https://github.com/ericwsmmga/agentwsmmga/commit/1e15202438820c930992bd573f940c8d71aaad59))
+
 # [1.7.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.6.0...v1.7.0) (2026-12-16)
 
 
