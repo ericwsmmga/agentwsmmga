@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, InstalledAgent, Memory, Meta, Project, api } from './api';
+import { Room } from './Room';
+import { SessionTrees } from './SessionTrees';
+import { Badge, Card, PackBadge, shortPath, when } from './ui';
 
 type Tab = 'atividade' | 'agentes' | 'memorias' | 'gerar';
 
@@ -9,12 +12,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'memorias', label: 'Memórias' },
   { id: 'gerar', label: 'Gerar packs' }
 ];
-
-const PACK_COLOR: Record<string, string> = {
-  software: 'bg-sky-500/15 text-sky-300 ring-sky-500/30',
-  games: 'bg-fuchsia-500/15 text-fuchsia-300 ring-fuchsia-500/30',
-  '': 'bg-zinc-500/15 text-zinc-300 ring-zinc-500/30'
-};
 
 const STATUS_COLOR: Record<string, string> = {
   approved: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
@@ -27,29 +24,8 @@ const STATUS_LABEL: Record<string, string> = {
   approved: 'aprovada', proposed: 'proposta', rejected: 'rejeitada', superseded: 'substituída'
 };
 
-function Badge({ children, className }: { children: React.ReactNode; className: string }) {
-  return <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${className}`}>{children}</span>;
-}
-
-function PackBadge({ pack, empty = 'compartilhada' }: { pack: string; empty?: string }) {
-  return <Badge className={PACK_COLOR[pack] ?? PACK_COLOR['']}>{pack || empty}</Badge>;
-}
-
-function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 ${className}`}>{children}</div>;
-}
-
 function ErrorBox({ error }: { error: string }) {
   return error ? <p className="rounded-lg border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-200">{error}</p> : null;
-}
-
-function when(iso: string) {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-}
-
-function shortPath(dir: string, home?: string) {
-  return home && dir.startsWith(home) ? '~' + dir.slice(home.length) : dir;
 }
 
 /* ---------- Atividade ---------- */
@@ -58,6 +34,13 @@ function ActivityTab({ meta }: { meta: Meta }) {
   const [days, setDays] = useState(7);
   const [data, setData] = useState<Activity | null>(null);
   const [error, setError] = useState('');
+  const [view, setView] = useState<'sala' | 'profissional'>(() => (localStorage.getItem('wsmmga-view') === 'profissional' ? 'profissional' : 'sala'));
+  const [roomScope, setRoomScope] = useState<'agora' | 'hora' | 'periodo'>('hora');
+
+  const changeView = (next: 'sala' | 'profissional') => {
+    setView(next);
+    localStorage.setItem('wsmmga-view', next);
+  };
 
   const load = useCallback(() => {
     api.activity(days).then(d => { setData(d); setError(''); }).catch(e => setError(e.message));
@@ -76,6 +59,12 @@ function ActivityTab({ meta }: { meta: Meta }) {
   }, [data]);
 
   const active = data?.sessions.filter(s => s.active) ?? [];
+  const roomSessions = useMemo(() => {
+    const all = data?.sessions ?? [];
+    if (roomScope === 'agora') return all.filter(s => s.active);
+    if (roomScope === 'hora') return all.filter(s => s.active || Date.now() - new Date(s.lastActivity).getTime() < 3_600_000);
+    return all;
+  }, [data, roomScope]);
 
   return (
     <div className="space-y-4">
@@ -117,7 +106,29 @@ function ActivityTab({ meta }: { meta: Meta }) {
         </Card>
       </div>
 
-      <Card className="overflow-x-auto p-0">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex rounded-lg bg-zinc-900 p-1">
+          {(['sala', 'profissional'] as const).map(v => (
+            <button key={v} onClick={() => changeView(v)}
+              className={`rounded-md px-3 py-1 text-sm ${view === v ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-300 hover:bg-zinc-800'}`}>
+              {v === 'sala' ? '🕹 Sala' : '🗂 Profissional'}
+            </button>
+          ))}
+        </div>
+        {view === 'sala' && (
+          <select className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" value={roomScope} onChange={e => setRoomScope(e.target.value as typeof roomScope)}>
+            <option value="agora">só quem está rodando agora</option>
+            <option value="hora">rodando ou na última hora</option>
+            <option value="periodo">todo o período</option>
+          </select>
+        )}
+        <span className="text-sm text-zinc-500">Chat → skill → subagente, com a worktree de cada um.</span>
+      </div>
+
+      {data && view === 'sala' && <Room sessions={roomSessions} home={meta.home} />}
+      {data && view === 'profissional' && <SessionTrees sessions={data.sessions} home={meta.home} />}
+
+      {view === 'profissional' && <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-zinc-800 text-zinc-400">
             <tr><th className="p-3">Quando</th><th className="p-3">Agente</th><th className="p-3">Tipo</th><th className="p-3">Pack</th><th className="p-3">Projeto</th></tr>
@@ -135,7 +146,7 @@ function ActivityTab({ meta }: { meta: Meta }) {
             {data && !data.events.length && <tr><td className="p-3 text-zinc-500" colSpan={5}>Nenhuma skill ou subagente do agentwsmmga foi chamado no período.</td></tr>}
           </tbody>
         </table>
-      </Card>
+      </Card>}
     </div>
   );
 }

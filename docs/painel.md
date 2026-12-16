@@ -19,6 +19,29 @@ Painel em React para ver e manipular os agentes da sua máquina. O servidor é o
 
 Só a aba Atividade lê os logs do Claude Code, e só as linhas que citam `wsmmga-`. Nada é enviado para fora da máquina.
 
+## Atividade: sala e visão profissional
+
+A aba Atividade mostra cada conversa como uma árvore **chat → skill → subagente**, em duas visões (a escolha fica salva no navegador):
+
+- **🕹 Sala:** um escritório isométrico em pixel art. Cada chat, skill e subagente é um personagem:
+  - fone laranja: o chat (a conversa), na mesa do corredor central;
+  - camisa azul ou roxa: skill de software ou de games, na ala do pack;
+  - boné: subagente chamado pela skill; mesa roxa com `⎇` quando ele trabalha numa worktree própria.
+
+  Quem está trabalhando digita, vai ao café ou ao quadro, e leva relatório (📋) para a mesa de quem o chamou; o chat visita as mesas de quem está rodando (💬). Quem terminou fica apagado; `…` é subagente parado sem terminar. Clique num personagem para ver o que ele está fazendo. O seletor limita a sala a quem está rodando agora, à última hora ou ao período todo. A sala mostra até 3 chats e 8 mesas por ala; o resto aparece só na visão profissional.
+- **🗂 Profissional:** a mesma árvore em lista, com status, tarefa do subagente, última ação e a worktree (branch, caminho com botão de copiar e arquivos alterados, via `git status`).
+
+De onde vem cada dado:
+
+| Dado | Origem |
+| --- | --- |
+| Skills e subagentes chamados | chamadas `Skill` e `Agent` no log da sessão (`<sessão>.jsonl`) |
+| Tarefa, worktree, branch e se terminou | `<sessão>/subagents/agent-<id>.meta.json`, gravado pelo Claude Code |
+| Última ação | última ferramenta no log do subagente (`agent-<id>.jsonl`) ou da sessão, resumida (ex.: `Edit · GameScene.ts`) |
+| Título da conversa | `<sessão>/custom-title.json`, quando o app deu um título |
+
+Status: um subagente está **trabalhando** se não terminou e o log dele mudou nos últimos 10 minutos, e **parado** se não terminou e o log está parado há mais tempo. A skill mais recente de uma sessão ativa conta como trabalhando se foi chamada na última hora ou tem subagente rodando.
+
 ## Segurança
 
 - Escuta só em `127.0.0.1`.

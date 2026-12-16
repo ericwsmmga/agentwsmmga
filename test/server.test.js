@@ -58,14 +58,30 @@ before(async () => {
   process.env.AGENTWSMMGA_HOME = path.join(base, 'agentwsmmga-home');
 
   const now = Date.now();
+  const ago = ms => new Date(now - ms).toISOString();
   writeSession(project, 'sessao-ativa', [
-    { type: 'user', cwd: project, sessionId: 'sessao-ativa', timestamp: '2026-12-16T10:00:00.000Z', message: { content: '<command-name>/agent-wsmmga-games-gd</command-name>' } },
-    { type: 'assistant', cwd: project, sessionId: 'sessao-ativa', timestamp: '2026-12-16T10:01:00.000Z', message: { content: [
-      { type: 'tool_use', name: 'Agent', input: { subagent_type: 'wsmmga-games-researcher' } },
+    { type: 'user', cwd: project, sessionId: 'sessao-ativa', timestamp: ago(180_000), message: { content: '<command-name>/agent-wsmmga-games-gd</command-name>' } },
+    { type: 'assistant', cwd: project, sessionId: 'sessao-ativa', timestamp: ago(120_000), message: { content: [
+      { type: 'tool_use', id: 'toolu_1', name: 'Agent', input: { subagent_type: 'wsmmga-games-researcher', description: 'Pesquisar referências' } },
       { type: 'tool_use', name: 'Skill', input: { skill: 'outra-skill' } }
+    ] } },
+    { type: 'assistant', cwd: project, sessionId: 'sessao-ativa', timestamp: ago(60_000), message: { content: [
+      { type: 'tool_use', name: 'Read', input: { file_path: '/x/design/pillars.md' } }
     ] } },
     'linha que não é json wsmmga-'
   ], now);
+  const subDir = path.join(claudeHome, 'projects', project.replace(/[\\/]/g, '-'), 'sessao-ativa', 'subagents');
+  fs.mkdirSync(subDir, { recursive: true });
+  fs.writeFileSync(path.join(subDir, 'agent-abc.meta.json'), JSON.stringify({
+    agentType: 'wsmmga-games-researcher', toolUseId: 'toolu_1', description: 'Pesquisar referências',
+    worktreePath: path.join(project, '.claude', 'worktrees', 'agent-abc'), worktreeBranch: 'worktree-agent-abc', finished: false
+  }));
+  fs.writeFileSync(path.join(subDir, 'agent-outro.meta.json'), JSON.stringify({ agentType: 'general-purpose', toolUseId: 'toolu_9' }));
+  fs.writeFileSync(path.join(subDir, 'agent-abc.jsonl'), [
+    { type: 'assistant', timestamp: '2026-12-16T10:01:30.000Z', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'npm test\nexit' } }] } },
+    { type: 'assistant', timestamp: '2026-12-16T10:01:40.000Z', message: { content: [{ type: 'tool_use', name: 'SubagentHandback', input: {} }] } }
+  ].map(l => JSON.stringify(l)).join('\n'));
+  fs.writeFileSync(path.join(path.dirname(subDir), 'custom-title.json'), JSON.stringify({ customTitle: 'Jogo novo' }));
   writeSession('/outro/projeto', 'sessao-antiga', [
     { type: 'assistant', cwd: '/outro/projeto', sessionId: 'sessao-antiga', timestamp: '2026-12-15T10:00:00.000Z', message: { content: [
       { type: 'tool_use', name: 'Skill', input: { skill: 'agent-wsmmga-dev' } }
@@ -91,7 +107,24 @@ test('readActivity extrai só chamadas do agentwsmmga, com pack, sessão ativa e
   const ativa = result.sessions.find(s => s.sessionId === 'sessao-ativa');
   assert.equal(ativa.active, true);
   assert.equal(ativa.project, project);
-  assert.equal(result.sessions.find(s => s.sessionId === 'sessao-antiga').active, false);
+  assert.equal(ativa.title, 'Jogo novo');
+  assert.equal(ativa.lastAction, 'Read · pillars.md');
+  assert.equal(ativa.tree.length, 1);
+  const [gd] = ativa.tree;
+  assert.equal(gd.name, 'agent-wsmmga-games-gd');
+  assert.equal(gd.status, 'trabalhando');
+  assert.equal(gd.children.length, 1);
+  const [sub] = gd.children;
+  assert.equal(sub.id, 'abc');
+  assert.equal(sub.status, 'trabalhando');
+  assert.equal(sub.description, 'Pesquisar referências');
+  assert.equal(sub.lastAction, 'Bash · npm test');
+  assert.deepEqual(sub.worktree, { path: path.join(project, '.claude', 'worktrees', 'agent-abc'), branch: 'worktree-agent-abc', exists: false, changes: [] });
+  assert.equal(result.events[0].toolUseId, undefined);
+  const antiga = result.sessions.find(s => s.sessionId === 'sessao-antiga');
+  assert.equal(antiga.active, false);
+  assert.equal(antiga.title, '');
+  assert.equal(antiga.tree[0].status, 'concluido');
   assert.ok(result.projects.includes('/projeto/sem-agentes'));
   assert.ok(!result.projects.includes('/velho'));
   assert.deepEqual(await readActivity({ claudeHome: path.join(base, 'nada') }), { events: [], sessions: [], projects: [], scannedFiles: 0 });
@@ -231,4 +264,32 @@ test('agentwsmmga ui sobe o servidor, valida a porta e mostra a ajuda', async ()
     console.log = original;
   }
   await assert.rejects(runUi(['--port', '99999']), /--port/);
+});
+
+test('buildTree: subagente sem skill vira raiz, sem meta usa o estado da sessão e worktree mostra alterações', () => {
+  const { buildTree, describeToolUse } = require('../dist/server/activity');
+  const ev = (kind, name, extra = {}) => ({ time: 't', sessionId: 's', project: 'p', kind, name, pack: 'games', ...extra });
+  const tree = buildTree({ found: [ev('subagent', 'wsmmga-games-researcher')], runs: new Map(), sessionActive: true, now: 0, activeWindow: 1, withChanges: false });
+  assert.equal(tree.length, 1);
+  assert.equal(tree[0].status, 'trabalhando');
+
+  const wt = tmp();
+  require('child_process').execFileSync('git', ['init', '-q', wt]);
+  fs.writeFileSync(path.join(wt, 'novo.txt'), 'x');
+  const runs = new Map([['t1', { agentId: 'a1', finished: false, description: 'd', worktreePath: wt, worktreeBranch: 'b', mtime: 0 }]]);
+  const parado = buildTree({ found: [ev('skill', 'agent-wsmmga-games-sprint'), ev('subagent', 'wsmmga-games-polish-implementer', { toolUseId: 't1' })], runs, sessionActive: false, now: 3_600_000, activeWindow: 1, withChanges: true });
+  assert.equal(parado[0].status, 'concluido');
+  assert.equal(parado[0].children[0].status, 'parado');
+  assert.deepEqual(parado[0].children[0].worktree.changes, ['?? novo.txt']);
+
+  assert.equal(describeToolUse({ name: 'Edit', input: { file_path: '/a/b/Cena.ts' } }), 'Edit · Cena.ts');
+  assert.equal(describeToolUse({ name: 'Grep', input: { pattern: 'x'.repeat(80) } }).length, 'Grep · '.length + 60);
+  assert.equal(describeToolUse({ name: 'TodoWrite', input: {} }), 'TodoWrite');
+});
+
+test('buildTree: skill antiga numa sessão ativa não conta como trabalhando', () => {
+  const { buildTree } = require('../dist/server/activity');
+  const old = { time: '2026-01-01T00:00:00.000Z', sessionId: 's', project: 'p', kind: 'skill', name: 'agent-wsmmga-software-db', pack: 'software' };
+  const [node] = buildTree({ found: [old], runs: new Map(), sessionActive: true, now: Date.parse('2026-06-01T00:00:00.000Z'), activeWindow: 1, withChanges: false });
+  assert.equal(node.status, 'concluido');
 });

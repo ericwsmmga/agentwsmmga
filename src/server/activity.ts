@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
@@ -13,13 +14,46 @@ export interface ActivityEvent {
   pack: string;
 }
 
+export type NodeStatus = 'trabalhando' | 'concluido' | 'parado';
+
+export interface WorktreeInfo {
+  path: string;
+  branch: string;
+  /** A pasta ainda existe (o Claude Code apaga worktrees sem alterações). */
+  exists: boolean;
+  /** Arquivos alterados na worktree (git status, no máximo 12). */
+  changes: string[];
+}
+
+/** Um nó da árvore de uma sessão: skill (ou comando) e os subagentes que ela chamou. */
+export interface TreeNode {
+  id: string;
+  kind: ActivityEvent['kind'];
+  name: string;
+  pack: string;
+  time: string;
+  status: NodeStatus;
+  /** Descrição da tarefa passada ao subagente. */
+  description?: string;
+  /** Última ferramenta usada (ex.: "Edit · GameScene.ts"). */
+  lastAction?: string;
+  lastActionAt?: string;
+  worktree?: WorktreeInfo;
+  children: TreeNode[];
+}
+
 export interface SessionSummary {
   sessionId: string;
   project: string;
+  /** Título da conversa, quando o app deu um. */
+  title: string;
   lastActivity: string;
   /** Log alterado há pouco: a sessão provavelmente está rodando agora. */
   active: boolean;
   agents: string[];
+  /** Última ferramenta usada pelo chat principal. */
+  lastAction?: string;
+  tree: TreeNode[];
 }
 
 export interface ActivityResult {
@@ -38,12 +72,22 @@ export interface ActivityOptions {
   /** Janela, em ms, para considerar a sessão ativa. */
   activeWindowMs?: number;
   now?: number;
+  /** Consulta o git das worktrees dos subagentes (arquivos alterados). Padrão: false. */
+  worktreeChanges?: boolean;
 }
+
+interface RawEvent extends Omit<ActivityEvent, 'pack'> {
+  toolUseId?: string;
+  description?: string;
+}
+
+/** Por quanto tempo depois de chamada uma skill conta como "trabalhando" numa sessão ativa. */
+const SKILL_WINDOW_MS = 60 * 60_000;
 
 const OURS = /^(?:agent-)?wsmmga-[a-z0-9-]+$/;
 const SLASH = /<command-name>\/?((?:agent-)?wsmmga-[a-z0-9-]+)<\/command-name>/;
 
-function eventsFromLine(line: string): Omit<ActivityEvent, 'pack'>[] {
+function eventsFromLine(line: string): RawEvent[] {
   let obj: any;
   try {
     obj = JSON.parse(line);
@@ -51,7 +95,7 @@ function eventsFromLine(line: string): Omit<ActivityEvent, 'pack'>[] {
     return [];
   }
   const base = { time: String(obj.timestamp ?? ''), sessionId: String(obj.sessionId ?? ''), project: String(obj.cwd ?? '') };
-  const out: Omit<ActivityEvent, 'pack'>[] = [];
+  const out: RawEvent[] = [];
   const content = obj.message?.content;
 
   if (obj.type === 'assistant' && Array.isArray(content)) {
@@ -61,7 +105,11 @@ function eventsFromLine(line: string): Omit<ActivityEvent, 'pack'>[] {
         out.push({ ...base, kind: 'skill', name: part.input.skill });
       }
       if ((part.name === 'Agent' || part.name === 'Task') && OURS.test(String(part.input?.subagent_type ?? ''))) {
-        out.push({ ...base, kind: 'subagent', name: part.input.subagent_type });
+        out.push({
+          ...base, kind: 'subagent', name: part.input.subagent_type,
+          toolUseId: typeof part.id === 'string' ? part.id : undefined,
+          description: typeof part.input.description === 'string' ? part.input.description : undefined
+        });
       }
     }
   }
@@ -92,6 +140,175 @@ async function firstCwd(file: string): Promise<string> {
     stream.destroy();
   }
   return '';
+}
+
+/** Resume uma chamada de ferramenta em poucas palavras, sem expor conteúdo de arquivos. */
+export function describeToolUse(part: any): string {
+  const name = String(part?.name ?? '');
+  const input = part?.input ?? {};
+  const short = (text: string, max = 60) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+  const target = typeof input.file_path === 'string' ? path.basename(input.file_path)
+    : typeof input.notebook_path === 'string' ? path.basename(input.notebook_path)
+    : typeof input.command === 'string' ? short(input.command.split('\n')[0])
+    : typeof input.pattern === 'string' ? short(input.pattern)
+    : typeof input.skill === 'string' ? input.skill
+    : typeof input.subagent_type === 'string' ? input.subagent_type
+    : typeof input.description === 'string' ? short(input.description)
+    : typeof input.url === 'string' ? short(input.url)
+    : typeof input.query === 'string' ? short(input.query)
+    : '';
+  return target ? `${name} · ${target}` : name;
+}
+
+/** Última chamada de ferramenta de uma linha do log, se houver. */
+function lastToolUse(line: string): { action: string; time: string } | null {
+  let obj: any;
+  try {
+    obj = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  const content = obj.message?.content;
+  if (obj.type !== 'assistant' || !Array.isArray(content)) return null;
+  // SubagentHandback é só o subagente devolvendo o relatório: não diz o que ele fez.
+  const tools = content.filter((c: any) => c?.type === 'tool_use' && c.name !== 'SubagentHandback');
+  return tools.length ? { action: describeToolUse(tools[tools.length - 1]), time: String(obj.timestamp ?? '') } : null;
+}
+
+/** Lê só o fim de um arquivo (logs de subagente podem ser grandes). */
+function readTail(file: string, bytes = 256 * 1024): string[] {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    const start = Math.max(0, size - bytes);
+    const buffer = Buffer.alloc(size - start);
+    fs.readSync(fd, buffer, 0, buffer.length, start);
+    const lines = buffer.toString('utf8').split('\n');
+    if (start > 0) lines.shift();
+    return lines;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function readJson(file: string): any {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+interface SubagentRun {
+  agentId: string;
+  finished: boolean;
+  description: string;
+  worktreePath: string;
+  worktreeBranch: string;
+  mtime: number;
+  lastAction?: { action: string; time: string };
+}
+
+/** Metadados que o Claude Code grava por subagente: <sessão>/subagents/agent-<id>.meta.json. */
+function readSubagentRuns(sessionDir: string): Map<string, SubagentRun> {
+  const runs = new Map<string, SubagentRun>();
+  const dir = path.join(sessionDir, 'subagents');
+  let entries: string[] = [];
+  try {
+    entries = fs.readdirSync(dir);
+  } catch {
+    return runs;
+  }
+  for (const entry of entries) {
+    if (!entry.endsWith('.meta.json')) continue;
+    const meta = readJson(path.join(dir, entry));
+    if (!meta || typeof meta.toolUseId !== 'string' || !OURS.test(String(meta.agentType ?? ''))) continue;
+    const agentId = entry.replace(/^agent-/, '').replace(/\.meta\.json$/, '');
+    const log = path.join(dir, `agent-${agentId}.jsonl`);
+    let mtime = 0;
+    let lastAction: SubagentRun['lastAction'];
+    try {
+      mtime = fs.statSync(log).mtimeMs;
+      const lines = readTail(log);
+      for (let i = lines.length - 1; i >= 0 && !lastAction; i--) {
+        if (lines[i].includes('"tool_use"')) lastAction = lastToolUse(lines[i]) ?? undefined;
+      }
+    } catch {
+      // Sem log do subagente: fica só com o meta.
+    }
+    runs.set(meta.toolUseId, {
+      agentId,
+      finished: meta.finished === true,
+      description: String(meta.description ?? ''),
+      worktreePath: typeof meta.worktreePath === 'string' ? meta.worktreePath : '',
+      worktreeBranch: typeof meta.worktreeBranch === 'string' ? meta.worktreeBranch : '',
+      mtime,
+      lastAction
+    });
+  }
+  return runs;
+}
+
+function worktreeChanges(dir: string): string[] {
+  try {
+    const out = execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split('\n').filter(Boolean).slice(0, 12).map(l => l.trim());
+  } catch {
+    return [];
+  }
+}
+
+interface TreeInput {
+  found: (ActivityEvent & RawEvent)[];
+  runs: Map<string, SubagentRun>;
+  sessionActive: boolean;
+  now: number;
+  activeWindow: number;
+  withChanges: boolean;
+}
+
+/** Monta a árvore chat → skill → subagente na ordem em que aparecem no log. */
+export function buildTree({ found, runs, sessionActive, now, activeWindow, withChanges }: TreeInput): TreeNode[] {
+  const roots: TreeNode[] = [];
+  let current: TreeNode | null = null;
+  found.forEach((ev, index) => {
+    const node: TreeNode = {
+      id: `${ev.kind}-${index}`, kind: ev.kind, name: ev.name, pack: ev.pack, time: ev.time,
+      status: 'concluido', children: []
+    };
+    if (ev.kind !== 'subagent') {
+      roots.push(node);
+      current = node;
+      return;
+    }
+    const run = ev.toolUseId ? runs.get(ev.toolUseId) : undefined;
+    node.description = run?.description || ev.description;
+    if (run) {
+      node.id = run.agentId;
+      node.status = run.finished ? 'concluido' : now - run.mtime <= Math.max(activeWindow, 10 * 60_000) ? 'trabalhando' : 'parado';
+      node.lastAction = run.lastAction?.action;
+      node.lastActionAt = run.lastAction?.time;
+      if (run.worktreePath) {
+        const exists = fs.existsSync(run.worktreePath);
+        node.worktree = {
+          path: run.worktreePath,
+          branch: run.worktreeBranch,
+          exists,
+          changes: exists && withChanges ? worktreeChanges(run.worktreePath) : []
+        };
+      }
+    } else if (sessionActive && index === found.length - 1) {
+      node.status = 'trabalhando';
+    }
+    if (current) current.children.push(node);
+    else roots.push(node);
+  });
+  // A skill mais recente de uma sessão ativa está trabalhando se foi chamada há pouco ou tem subagente rodando.
+  const lastRoot = roots[roots.length - 1];
+  const recent = lastRoot && now - Date.parse(lastRoot.time) <= SKILL_WINDOW_MS;
+  const busyKids = lastRoot?.children.some(c => c.status === 'trabalhando');
+  if (sessionActive && lastRoot && lastRoot.kind !== 'subagent' && (recent || busyKids)) lastRoot.status = 'trabalhando';
+  return roots;
 }
 
 /**
@@ -134,15 +351,19 @@ export async function readActivity(options: ActivityOptions): Promise<ActivityRe
   const projects = new Set<string>();
 
   for (const { file, mtime } of selected) {
-    const found: ActivityEvent[] = [];
+    const found: (ActivityEvent & RawEvent)[] = [];
+    let lastToolLine = '';
     const stream = fs.createReadStream(file, { encoding: 'utf8' });
     const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
     for await (const line of rl) {
+      if (line.includes('"tool_use"') && line.includes('"type":"assistant"')) lastToolLine = line;
       // Filtro barato antes do JSON.parse: a maioria das linhas não fala do agentwsmmga.
       if (!line.includes('wsmmga-')) continue;
       for (const ev of eventsFromLine(line)) found.push({ ...ev, pack: packOf(ev.name) ?? '' });
     }
-    const project = found.find(e => e.project)?.project || await firstCwd(file);
+    // O último diretório real da sessão (ela pode ter começado numa pasta temporária do app).
+    const project = [...found].reverse().find(e => e.project && !isAppScratch(e.project))?.project
+      || found.find(e => e.project)?.project || await firstCwd(file);
     if (project && !isAppScratch(project)) projects.add(project);
     if (!found.length) continue;
 
@@ -151,13 +372,22 @@ export async function readActivity(options: ActivityOptions): Promise<ActivityRe
       e.project = e.project || project;
       e.sessionId = e.sessionId || sessionId;
     });
-    events.push(...found);
+    const active = now - mtime <= activeWindow;
+    const sessionDir = path.join(path.dirname(file), path.basename(file, '.jsonl'));
+    const tree = buildTree({
+      found, runs: readSubagentRuns(sessionDir), sessionActive: active, now, activeWindow,
+      withChanges: options.worktreeChanges === true
+    });
+    events.push(...found.map(({ toolUseId: _id, description: _desc, ...ev }) => ev));
     sessions.push({
       sessionId,
       project,
+      title: String(readJson(path.join(sessionDir, 'custom-title.json'))?.customTitle ?? ''),
       lastActivity: new Date(mtime).toISOString(),
-      active: now - mtime <= activeWindow,
-      agents: [...new Set(found.map(e => e.name))]
+      active,
+      agents: [...new Set(found.map(e => e.name))],
+      lastAction: lastToolLine ? lastToolUse(lastToolLine)?.action ?? undefined : undefined,
+      tree
     });
   }
 

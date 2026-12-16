@@ -9,7 +9,16 @@ export interface Meta {
 }
 
 export interface ActivityEvent { time: string; sessionId: string; project: string; kind: string; name: string; pack: string }
-export interface SessionSummary { sessionId: string; project: string; lastActivity: string; active: boolean; agents: string[] }
+export type NodeStatus = 'trabalhando' | 'concluido' | 'parado';
+export interface WorktreeInfo { path: string; branch: string; exists: boolean; changes: string[] }
+export interface TreeNode {
+  id: string; kind: string; name: string; pack: string; time: string; status: NodeStatus;
+  description?: string; lastAction?: string; lastActionAt?: string; worktree?: WorktreeInfo; children: TreeNode[];
+}
+export interface SessionSummary {
+  sessionId: string; project: string; title: string; lastActivity: string; active: boolean; agents: string[];
+  lastAction?: string; tree: TreeNode[];
+}
 export interface Activity { events: ActivityEvent[]; sessions: SessionSummary[]; projects: string[]; scannedFiles: number }
 
 export interface InstalledAgent {
