@@ -21,6 +21,12 @@ Só a aba Atividade lê os logs do Claude Code, e só as linhas que citam `wsmmg
 
 ## Atividade: sala e visão profissional
 
+No topo da aba fica a faixa de **projetos**: cada projeto que usou o agentwsmmga no período, com bolinha verde se tem sessão rodando, os packs usados e quantos agentes estão trabalhando. Escolha um para que os números, a sala e a árvore mostrem só ele; em "Todos os projetos" a visão profissional agrupa as sessões por projeto. A escolha fica salva no navegador, e a aba Memórias abre no projeto escolhido.
+
+- Uma sessão aberta dentro de uma worktree (`<projeto>/.claude/worktrees/...`) conta como o próprio projeto.
+- Conversas abertas fora de um projeto (pastas temporárias do app desktop) ficam juntas em **Conversas avulsas do app**.
+- Todas as chamadas de uma sessão contam para o projeto dela.
+
 A aba Atividade mostra cada conversa como uma árvore **chat → skill → subagente**, em duas visões (a escolha fica salva no navegador):
 
 - **🕹 Sala:** um escritório isométrico em pixel art. Cada chat, skill e subagente é um personagem:

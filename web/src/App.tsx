@@ -30,9 +30,35 @@ function ErrorBox({ error }: { error: string }) {
 
 /* ---------- Atividade ---------- */
 
-function ActivityTab({ meta }: { meta: Meta }) {
+/** Faixa de projetos: escolhe qual projeto a aba mostra. Vazio = todos. */
+function ProjectPicker({ data, value, onChange, home }: { data: Activity; value: string; onChange: (p: string) => void; home: string }) {
+  const chip = (selected: boolean) => `flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${selected ? 'border-zinc-300 bg-zinc-100 text-zinc-900' : 'border-zinc-800 bg-zinc-900/60 text-zinc-200 hover:border-zinc-600'}`;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button className={chip(!value)} onClick={() => onChange('')}>
+        <span className="font-medium">Todos os projetos</span>
+        <span className={!value ? 'text-zinc-600' : 'text-zinc-500'}>{data.byProject.length}</span>
+      </button>
+      {data.byProject.map(p => {
+        const selected = value === p.project;
+        return (
+          <button key={p.project} className={chip(selected)} onClick={() => onChange(p.project)} title={shortPath(p.project, home)}>
+            <span className={`h-2 w-2 shrink-0 rounded-full ${p.activeSessions ? 'animate-pulse bg-emerald-400' : 'bg-zinc-600'}`} />
+            <span className="truncate font-medium">{p.name}</span>
+            {p.packs.map(pack => <PackBadge key={pack} pack={pack} />)}
+            <span className={`whitespace-nowrap text-xs ${selected ? 'text-zinc-600' : 'text-zinc-500'}`}>
+              {p.working ? `${p.working} trabalhando · ` : ''}{p.sessions} sessão(ões)
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ActivityTab({ meta, project, setProject }: { meta: Meta; project: string; setProject: (p: string) => void }) {
   const [days, setDays] = useState(7);
-  const [data, setData] = useState<Activity | null>(null);
+  const [raw, setData] = useState<Activity | null>(null);
   const [error, setError] = useState('');
   const [view, setView] = useState<'sala' | 'profissional'>(() => (localStorage.getItem('wsmmga-view') === 'profissional' ? 'profissional' : 'sala'));
   const [roomScope, setRoomScope] = useState<'agora' | 'hora' | 'periodo'>('hora');
@@ -51,6 +77,18 @@ function ActivityTab({ meta }: { meta: Meta }) {
     const timer = setInterval(load, 10_000);
     return () => clearInterval(timer);
   }, [load]);
+
+  // Projeto salvo que não aparece no período escolhido: volta para todos.
+  useEffect(() => {
+    if (raw && project && !raw.byProject.some(p => p.project === project)) setProject('');
+  }, [raw, project, setProject]);
+
+  // Tudo abaixo do seletor olha só o projeto escolhido.
+  const data = useMemo(() => raw && (project ? {
+    ...raw,
+    events: raw.events.filter(e => e.project === project),
+    sessions: raw.sessions.filter(s => s.project === project)
+  } : raw), [raw, project]);
 
   const ranking = useMemo(() => {
     const count = new Map<string, number>();
@@ -73,9 +111,10 @@ function ActivityTab({ meta }: { meta: Meta }) {
         <select className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-100" value={days} onChange={e => setDays(Number(e.target.value))}>
           {[1, 7, 30].map(d => <option key={d} value={d}>últimos {d} dia(s)</option>)}
         </select>
-        {data && <span>{data.scannedFiles} sessões verificadas</span>}
+        {raw && <span>{raw.scannedFiles} sessões verificadas</span>}
       </div>
       <ErrorBox error={error} />
+      {raw && <ProjectPicker data={raw} value={project} onChange={setProject} home={meta.home} />}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
@@ -93,7 +132,7 @@ function ActivityTab({ meta }: { meta: Meta }) {
         <Card>
           <p className="text-sm text-zinc-400">Chamadas no período</p>
           <p className="mt-1 text-3xl font-semibold">{data?.events.length ?? '…'}</p>
-          <p className="mt-2 text-sm text-zinc-400">{data?.sessions.length ?? 0} sessões usaram o agentwsmmga</p>
+          <p className="mt-2 text-sm text-zinc-400">{data?.sessions.length ?? 0} sessões usaram o agentwsmmga{project ? ' neste projeto' : ''}</p>
         </Card>
         <Card>
           <p className="text-sm text-zinc-400">Mais usados</p>
@@ -125,8 +164,8 @@ function ActivityTab({ meta }: { meta: Meta }) {
         <span className="text-sm text-zinc-500">Chat → skill → subagente, com a worktree de cada um.</span>
       </div>
 
-      {data && view === 'sala' && <Room sessions={roomSessions} home={meta.home} />}
-      {data && view === 'profissional' && <SessionTrees sessions={data.sessions} home={meta.home} />}
+      {data && view === 'sala' && <Room sessions={roomSessions} home={meta.home} title={project ? raw?.byProject.find(p => p.project === project)?.name : 'Todos os projetos'} />}
+      {data && view === 'profissional' && <SessionTrees sessions={data.sessions} home={meta.home} groupByProject={!project} />}
 
       {view === 'profissional' && <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
@@ -211,8 +250,8 @@ function AgentsTab({ meta }: { meta: Meta }) {
 
 /* ---------- Memórias ---------- */
 
-function MemoriesTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
-  const [repo, setRepo] = useState(meta.defaultProject);
+function MemoriesTab({ meta, projects, project }: { meta: Meta; projects: Project[]; project: string }) {
+  const [repo, setRepo] = useState(project && project !== 'app:avulsas' ? project : meta.defaultProject);
   const [memories, setMemories] = useState<Memory[] | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -244,7 +283,7 @@ function MemoriesTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         <select className="min-w-64 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm" value={repo} onChange={e => setRepo(e.target.value)}>
-          {[...new Set([meta.defaultProject, ...projects.map(p => p.dir)])].map(dir => (
+          {[...new Set([repo, meta.defaultProject, ...projects.map(p => p.dir)])].map(dir => (
             <option key={dir} value={dir}>{shortPath(dir, meta.home)}{projects.find(p => p.dir === dir)?.hasMemory ? ' • com memórias' : ''}</option>
           ))}
         </select>
@@ -368,6 +407,11 @@ function GenerateTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
 
 export function App() {
   const [tab, setTab] = useState<Tab>('atividade');
+  const [project, setProjectState] = useState(() => localStorage.getItem('wsmmga-project') ?? '');
+  const setProject = (next: string) => {
+    setProjectState(next);
+    localStorage.setItem('wsmmga-project', next);
+  };
   const [meta, setMeta] = useState<Meta | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [error, setError] = useState('');
@@ -392,9 +436,9 @@ export function App() {
         </nav>
       </header>
       <ErrorBox error={error} />
-      {meta && tab === 'atividade' && <ActivityTab meta={meta} />}
+      {meta && tab === 'atividade' && <ActivityTab meta={meta} project={project} setProject={setProject} />}
       {meta && tab === 'agentes' && <AgentsTab meta={meta} />}
-      {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} />}
+      {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} project={project} />}
       {meta && tab === 'gerar' && <GenerateTab meta={meta} projects={projects} />}
     </div>
   );

@@ -36,6 +36,7 @@ export function when(iso: string) {
 }
 
 export function shortPath(dir: string, home?: string) {
+  if (dir === 'app:avulsas') return 'conversa avulsa do app';
   return home && dir.startsWith(home) ? '~' + dir.slice(home.length) : dir;
 }
 

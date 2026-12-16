@@ -28,21 +28,37 @@ function NodeRow({ node, home, depth }: { node: TreeNode; home?: string; depth: 
   );
 }
 
-/** Visão profissional: cada sessão (chat) com as skills que chamou e os subagentes de cada skill. */
-export function SessionTrees({ sessions, home }: { sessions: SessionSummary[]; home?: string }) {
-  if (!sessions.length) return <p className="text-zinc-500">Nenhuma sessão usou o agentwsmmga no período.</p>;
+function SessionCard({ s, home }: { s: SessionSummary; home?: string }) {
   return (
-    <div className="space-y-3">
-      {sessions.map(s => (
-        <Card key={s.sessionId} className="p-3">
-          <div className="mb-2 flex flex-wrap items-center gap-2 px-2">
-            <span className={`h-2.5 w-2.5 rounded-full ${s.active ? 'animate-pulse bg-emerald-400' : 'bg-zinc-600'}`} />
-            <span className="font-medium">💬 {sessionLabel(s, home)}</span>
-            <span className="text-xs text-zinc-500">{shortPath(s.project, home)} · {when(s.lastActivity)}</span>
-            {s.active && s.lastAction && <span className="ml-auto truncate font-mono text-xs text-zinc-400">agora: {s.lastAction}</span>}
-          </div>
-          <ul>{s.tree.map(n => <NodeRow key={n.id} node={n} home={home} depth={0} />)}</ul>
-        </Card>
+    <Card className="p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-2 px-2">
+        <span className={`h-2.5 w-2.5 rounded-full ${s.active ? 'animate-pulse bg-emerald-400' : 'bg-zinc-600'}`} />
+        <span className="font-medium">💬 {sessionLabel(s, home)}</span>
+        <span className="text-xs text-zinc-500">{shortPath(s.project, home)} · {when(s.lastActivity)}</span>
+        {s.active && s.lastAction && <span className="ml-auto truncate font-mono text-xs text-zinc-400">agora: {s.lastAction}</span>}
+      </div>
+      <ul>{s.tree.map(n => <NodeRow key={n.id} node={n} home={home} depth={0} />)}</ul>
+    </Card>
+  );
+}
+
+/** Visão profissional: cada sessão (chat) com as skills que chamou e os subagentes de cada skill. */
+export function SessionTrees({ sessions, home, groupByProject = false }: { sessions: SessionSummary[]; home?: string; groupByProject?: boolean }) {
+  if (!sessions.length) return <p className="text-zinc-500">Nenhuma sessão usou o agentwsmmga no período.</p>;
+  if (!groupByProject) return <div className="space-y-3">{sessions.map(s => <SessionCard key={s.sessionId} s={s} home={home} />)}</div>;
+  // Agrupa mantendo a ordem: o projeto da sessão mais recente vem primeiro.
+  const groups = new Map<string, SessionSummary[]>();
+  sessions.forEach(s => groups.set(s.project, [...(groups.get(s.project) ?? []), s]));
+  return (
+    <div className="space-y-6">
+      {[...groups.entries()].map(([project, list]) => (
+        <section key={project} className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-medium text-zinc-300">
+            📁 {project === 'app:avulsas' ? 'Conversas avulsas do app' : project.split('/').pop() || project}
+            <span className="font-normal text-zinc-500">{project === 'app:avulsas' ? '' : `${shortPath(project, home)} · `}{list.length} sessão(ões)</span>
+          </h3>
+          {list.map(s => <SessionCard key={s.sessionId} s={s} home={home} />)}
+        </section>
       ))}
     </div>
   );

@@ -19,7 +19,10 @@ export interface SessionSummary {
   sessionId: string; project: string; title: string; lastActivity: string; active: boolean; agents: string[];
   lastAction?: string; tree: TreeNode[];
 }
-export interface Activity { events: ActivityEvent[]; sessions: SessionSummary[]; projects: string[]; scannedFiles: number }
+export interface ProjectSummary {
+  project: string; name: string; sessions: number; activeSessions: number; events: number; working: number; lastActivity: string; packs: string[];
+}
+export interface Activity { events: ActivityEvent[]; sessions: SessionSummary[]; byProject: ProjectSummary[]; projects: string[]; scannedFiles: number }
 
 export interface InstalledAgent {
   id: string; kind: 'skill' | 'subagent'; pack: string; description: string; scope: 'global' | 'project';

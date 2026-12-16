@@ -121,13 +121,18 @@ test('readActivity extrai só chamadas do agentwsmmga, com pack, sessão ativa e
   assert.equal(sub.lastAction, 'Bash · npm test');
   assert.deepEqual(sub.worktree, { path: path.join(project, '.claude', 'worktrees', 'agent-abc'), branch: 'worktree-agent-abc', exists: false, changes: [] });
   assert.equal(result.events[0].toolUseId, undefined);
+  assert.deepEqual(result.byProject.map(p => [p.project, p.sessions, p.activeSessions, p.events, p.working, p.packs]), [
+    [project, 1, 1, 2, 2, ['games']],
+    ['/outro/projeto', 1, 0, 1, 0, ['software']]
+  ]);
+  assert.equal(result.byProject[0].name, 'jogo');
   const antiga = result.sessions.find(s => s.sessionId === 'sessao-antiga');
   assert.equal(antiga.active, false);
   assert.equal(antiga.title, '');
   assert.equal(antiga.tree[0].status, 'concluido');
   assert.ok(result.projects.includes('/projeto/sem-agentes'));
   assert.ok(!result.projects.includes('/velho'));
-  assert.deepEqual(await readActivity({ claudeHome: path.join(base, 'nada') }), { events: [], sessions: [], projects: [], scannedFiles: 0 });
+  assert.deepEqual(await readActivity({ claudeHome: path.join(base, 'nada') }), { events: [], sessions: [], byProject: [], projects: [], scannedFiles: 0 });
 });
 
 test('scanInstalled lista skills e subagentes por escopo, pack e ambiente, marcando nomes antigos', async () => {
@@ -292,4 +297,34 @@ test('buildTree: skill antiga numa sessão ativa não conta como trabalhando', (
   const old = { time: '2026-01-01T00:00:00.000Z', sessionId: 's', project: 'p', kind: 'skill', name: 'agent-wsmmga-software-db', pack: 'software' };
   const [node] = buildTree({ found: [old], runs: new Map(), sessionActive: true, now: Date.parse('2026-06-01T00:00:00.000Z'), activeWindow: 1, withChanges: false });
   assert.equal(node.status, 'concluido');
+});
+
+test('readActivity junta conversas avulsas do app num projeto só', async () => {
+  const scratchHome = path.join(tmp(), '.claude');
+  const scratch = path.join('/Users/x/Library/Application Support/Claude', 'scratch-workspaces', 'abc', 'scratch-1');
+  const dir = path.join(scratchHome, 'projects', 'scratch');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 's1.jsonl'), JSON.stringify({ type: 'assistant', cwd: scratch, sessionId: 's1', message: { content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'agent-wsmmga-software-dev' } }] } }));
+  const result = await readActivity({ claudeHome: scratchHome });
+  assert.equal(result.sessions[0].project, 'app:avulsas');
+  assert.equal(result.events[0].project, 'app:avulsas');
+  assert.deepEqual(result.byProject.map(p => [p.name, p.sessions, p.events]), [['Conversas avulsas do app', 1, 1]]);
+  assert.deepEqual(result.projects, []);
+});
+
+test('projectRoot junta a worktree ao projeto e summarizeProjects agrupa', () => {
+  const { projectRoot, summarizeProjects } = require('../dist/server/activity');
+  assert.equal(projectRoot(path.join('/p/jogo', '.claude', 'worktrees', 'agent-1', 'src')), '/p/jogo');
+  assert.equal(projectRoot('/p/jogo'), '/p/jogo');
+  const sessions = [
+    { sessionId: 'a', project: '/p/a', active: false, lastActivity: '2026-12-16T10:00:00.000Z', tree: [] },
+    { sessionId: 'b', project: '/p/b', active: false, lastActivity: '2026-12-16T11:00:00.000Z', tree: [] },
+    { sessionId: 'c', project: '/p/a', active: true, lastActivity: '2026-12-16T09:00:00.000Z', tree: [{ status: 'trabalhando', children: [{ status: 'concluido', children: [] }] }] }
+  ];
+  const result = summarizeProjects(sessions, [{ project: '/p/b', pack: 'software' }, { project: '/p/b', pack: '' }]);
+  assert.deepEqual(result.map(p => [p.name, p.sessions, p.activeSessions, p.working, p.events, p.lastActivity.slice(11, 13)]), [
+    ['a', 2, 1, 1, 0, '10'],
+    ['b', 1, 0, 0, 2, '11']
+  ]);
+  assert.deepEqual(result[1].packs, ['software']);
 });

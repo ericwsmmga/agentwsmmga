@@ -139,7 +139,7 @@ agentwsmmga ui            # abre http://127.0.0.1:4545
 
 Um painel em React, leve e só local, para acompanhar os agentes da sua máquina:
 
-- **Atividade:** cada conversa como uma árvore chat → skill → subagente, com status, última ação e a worktree de cada subagente. Dá para ver numa **sala isométrica em pixel art**, com os agentes como personagens trabalhando, ou na **visão profissional**, em lista. Os dados vêm dos logs locais do Claude Code e são só lidos.
+- **Atividade:** cada conversa como uma árvore chat → skill → subagente, com status, última ação e a worktree de cada subagente. Dá para separar por projeto e ver numa **sala isométrica em pixel art**, com os agentes como personagens trabalhando, ou na **visão profissional**, em lista. Os dados vêm dos logs locais do Claude Code e são só lidos.
 - **Agentes instalados:** skills e subagentes por pack, ambiente e escopo (global ou projeto), com aviso de nomes antigos.
 - **Memórias:** busca e filtros por pack e status, com botões para aprovar ou rejeitar as propostas.
 - **Gerar packs:** gera ou reinstala packs no global ou num projeto, sem terminal.
