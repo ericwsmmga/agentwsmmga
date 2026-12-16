@@ -536,7 +536,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, actor: Actor, t: number, sele
 
 /* ---------- Componente ---------- */
 
-export function Room({ sessions, home }: { sessions: SessionSummary[]; home?: string }) {
+export function Room({ sessions, home, title }: { sessions: SessionSummary[]; home?: string; title?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const actorsRef = useRef(new Map<string, Actor>());
@@ -638,6 +638,7 @@ export function Room({ sessions, home }: { sessions: SessionSummary[]; home?: st
       <div ref={wrapRef} className="relative min-w-0 overflow-hidden rounded-xl border border-zinc-800 bg-[#0d0d12]">
         <canvas ref={canvasRef} onClick={pick} className="mx-auto block cursor-pointer [image-rendering:pixelated]"
           style={{ width: BASE_W * scale, height: BASE_H * scale }} />
+        {title && <p className="absolute left-3 top-2 rounded bg-zinc-900/80 px-2 py-0.5 text-xs text-zinc-300">📁 {title}</p>}
         {!placements.length && (
           <p className="absolute inset-x-0 top-4 text-center text-sm text-zinc-400">Sala vazia: ninguém do agentwsmmga trabalhando nesse período.</p>
         )}

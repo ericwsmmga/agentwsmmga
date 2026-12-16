@@ -33,6 +33,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.APP_SCRATCH_PROJECT = void 0;
+exports.projectRoot = projectRoot;
+exports.summarizeProjects = summarizeProjects;
 exports.describeToolUse = describeToolUse;
 exports.buildTree = buildTree;
 exports.readActivity = readActivity;
@@ -80,6 +83,48 @@ function eventsFromLine(line) {
             out.push({ ...base, kind: 'comando', name: match[1] });
     }
     return out;
+}
+/** Projeto das conversas abertas fora de um projeto (pastas temporárias do app desktop). */
+exports.APP_SCRATCH_PROJECT = 'app:avulsas';
+const APP_SCRATCH_NAME = 'Conversas avulsas do app';
+/** Uma worktree do Claude Code (<projeto>/.claude/worktrees/<nome>) conta como o próprio projeto. */
+function projectRoot(dir) {
+    const marker = `${path.sep}.claude${path.sep}worktrees${path.sep}`;
+    const index = dir.indexOf(marker);
+    return index >= 0 ? dir.slice(0, index) : dir;
+}
+function countWorking(nodes) {
+    return nodes.reduce((n, node) => n + Number(node.status === 'trabalhando') + countWorking(node.children), 0);
+}
+/** Agrupa sessões e chamadas por projeto. */
+function summarizeProjects(sessions, events) {
+    const map = new Map();
+    const get = (project) => {
+        let summary = map.get(project);
+        if (!summary) {
+            const name = project === exports.APP_SCRATCH_PROJECT ? APP_SCRATCH_NAME : path.basename(project) || project;
+            summary = { project, name, sessions: 0, activeSessions: 0, events: 0, working: 0, lastActivity: '', packs: [] };
+            map.set(project, summary);
+        }
+        return summary;
+    };
+    for (const s of sessions) {
+        const summary = get(s.project);
+        summary.sessions++;
+        summary.activeSessions += Number(s.active);
+        summary.working += countWorking(s.tree);
+        if (s.lastActivity > summary.lastActivity)
+            summary.lastActivity = s.lastActivity;
+    }
+    for (const e of events) {
+        const summary = get(e.project);
+        summary.events++;
+        if (e.pack && !summary.packs.includes(e.pack))
+            summary.packs.push(e.pack);
+    }
+    return [...map.values()]
+        .map(p => ({ ...p, packs: p.packs.sort() }))
+        .sort((a, b) => b.activeSessions - a.activeSessions || b.lastActivity.localeCompare(a.lastActivity));
 }
 /** Pastas temporárias de sessão do app desktop não são projetos do usuário. */
 function isAppScratch(dir) {
@@ -274,7 +319,7 @@ async function readActivity(options) {
         dirs = fs.readdirSync(projectsDir);
     }
     catch {
-        return { events: [], sessions: [], projects: [], scannedFiles: 0 };
+        return { events: [], sessions: [], byProject: [], projects: [], scannedFiles: 0 };
     }
     for (const dir of dirs) {
         const full = path.join(projectsDir, dir);
@@ -314,15 +359,19 @@ async function readActivity(options) {
                 found.push({ ...ev, pack: (0, packs_1.packOf)(ev.name) ?? '' });
         }
         // O último diretório real da sessão (ela pode ter começado numa pasta temporária do app).
-        const project = [...found].reverse().find(e => e.project && !isAppScratch(e.project))?.project
-            || found.find(e => e.project)?.project || await firstCwd(file);
+        found.forEach(e => { if (e.project)
+            e.project = projectRoot(e.project); });
+        const project = projectRoot([...found].reverse().find(e => e.project && !isAppScratch(e.project))?.project
+            || found.find(e => e.project)?.project || await firstCwd(file));
         if (project && !isAppScratch(project))
             projects.add(project);
         if (!found.length)
             continue;
+        // Todas as chamadas de uma sessão contam para o projeto dela; conversas avulsas do app ficam juntas.
+        const sessionProject = isAppScratch(project) ? exports.APP_SCRATCH_PROJECT : project;
         const sessionId = found[0].sessionId || path.basename(file, '.jsonl');
         found.forEach(e => {
-            e.project = e.project || project;
+            e.project = sessionProject;
             e.sessionId = e.sessionId || sessionId;
         });
         const active = now - mtime <= activeWindow;
@@ -334,7 +383,7 @@ async function readActivity(options) {
         events.push(...found.map(({ toolUseId: _id, description: _desc, ...ev }) => ev));
         sessions.push({
             sessionId,
-            project,
+            project: sessionProject,
             title: String(readJson(path.join(sessionDir, 'custom-title.json'))?.customTitle ?? ''),
             lastActivity: new Date(mtime).toISOString(),
             active,
@@ -344,5 +393,5 @@ async function readActivity(options) {
         });
     }
     events.sort((a, b) => b.time.localeCompare(a.time));
-    return { events, sessions, projects: [...projects].sort(), scannedFiles: selected.length };
+    return { events, sessions, byProject: summarizeProjects(sessions, events), projects: [...projects].sort(), scannedFiles: selected.length };
 }
