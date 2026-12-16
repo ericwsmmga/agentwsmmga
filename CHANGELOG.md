@@ -1,3 +1,11 @@
+# [1.4.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.3.0...v1.4.0) (2026-12-16)
+
+
+### Features
+
+* adiciona pack de game development ([9132cae](https://github.com/ericwsmmga/agentwsmmga/commit/9132caeb418dac199d7c95b19447216e0d4300c6))
+* separa agentes por pack, contexto por pack e painel local ([7eb2b03](https://github.com/ericwsmmga/agentwsmmga/commit/7eb2b03a0b5b5390468cdbde131b3cfb632b99d9))
+
 # [1.3.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.2.1...v1.3.0) (2026-12-15)
 
 
