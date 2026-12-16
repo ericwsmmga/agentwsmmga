@@ -1,7 +1,7 @@
 ---
 id: "dec-20261216-skills-separadas-por-pack-no-nome-e05b"
 type: "decision"
-status: "proposed"
+status: "approved"
 title: "Skills separadas por pack no nome"
 tags: ["pack", "personas", "arquitetura"]
 pack: ""

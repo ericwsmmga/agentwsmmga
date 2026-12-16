@@ -1,13 +1,14 @@
 ---
 id: "dec-20261215-pack-game-com-personas-gd-systems-e-play-cc9e"
 type: "decision"
-status: "proposed"
+status: "approved"
 title: "Pack game com personas gd, systems e playtest"
 tags: ["game", "pack", "persona", "arquitetura"]
+pack: ""
 agents: []
 source: "Tarefa: pack de game development (branch feat/game-pack); docs/game-pack.md"
 created: "2026-12-15"
-updated: "2026-12-15"
+updated: "2026-12-16"
 supersedes: []
 superseded_by: ""
 ---

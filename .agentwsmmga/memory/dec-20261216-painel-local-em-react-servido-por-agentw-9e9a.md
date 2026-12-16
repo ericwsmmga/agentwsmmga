@@ -1,7 +1,7 @@
 ---
 id: "dec-20261216-painel-local-em-react-servido-por-agentw-9e9a"
 type: "decision"
-status: "proposed"
+status: "approved"
 title: "Painel local em React servido por agentwsmmga ui"
 tags: ["painel", "frontend", "react", "seguranca"]
 pack: ""

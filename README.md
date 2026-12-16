@@ -41,6 +41,8 @@ Para suportar essa inteligência e entregar uma CLI rápida e universal, utiliza
 *   **Ambiente de Execução:** Node.js.
 *   **Formato de Distribuição:** CLI (Command Line Interface) instalada globalmente no sistema operacional.
 *   **Ambientes suportados:** Claude Code (CLI, app e extensão do VS Code), Gemini CLI / Gemini Code Assist, Codex (app e extensão do VS Code) e Antigravity.
+*   **Painel local:** React + Vite + Tailwind em `web/`, com build em `dist/web`, servido pela própria CLI (`agentwsmmga ui`) com `node:http`, sem dependências extras.
+*   **Memória:** arquivos Markdown com frontmatter em `.agentwsmmga/`, versionados com o código, e busca por palavras-chave, sem embeddings nem banco.
 
 A estrutura gerada contém uma skill `SKILL.md` por agente. Codex e Antigravity usam `.agents/skills/`; Claude Code usa `.claude/skills/`; Gemini usa `.gemini/skills/`. Assim, as personas ficam disponíveis no ambiente selecionado sem instalação adicional dentro da IDE.
 
@@ -76,6 +78,11 @@ Se você usou a instalação global e quer atualizar para a última versão disp
 npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main
 ```
 Ou apenas use `agentwsmmga -v` para que o próprio CLI verifique se há atualizações!
+
+Depois de atualizar, gere as skills de novo para receber as personas e os textos novos (no exemplo, os dois packs no escopo global). Skills com nomes antigos são trocadas na mesma hora:
+```bash
+agentwsmmga --env claude-code --scope global --pack software,games --name "Seu Nome" --tone direto
+```
 
 ### 🗑️ Removendo a CLI (Instalação Global)
 Caso não queira mais utilizar a ferramenta instalada globalmente, basta rodar:
@@ -174,9 +181,14 @@ Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). �
 | `agent-wsmmga-games-sprint` | **Sprint em paralelo:** orquestra arte, animação e conteúdo com subagentes, cada implementação numa worktree própria. |
 | `agent-wsmmga-games-audit` | **Auditor e Orquestrador:** audita design, feel, visual, conteúdo, técnico e publicação em paralelo, propõe melhorias, pede autorização, coordena as outras skills e entrega uma branch com PR aberto (o merge é seu). |
 
-**Fluxo:** GD → Dev → Playtest → Systems → Review/QA → Commit.
+**Fluxos:**
+- **Feature:** GD → Dev → Playtest → Systems → Review/QA → Commit.
+- **Polimento e conteúdo:** Art, Anim e Content propõem; o Sprint roda até 4 implementações em paralelo, cada uma numa worktree; o Playtest compara antes × depois.
+- **Auditoria:** peça "audita o jogo" ao `agent-wsmmga-games-audit`. Ele dá nota por área, propõe até 10 melhorias, pede autorização, coordena as outras skills e entrega uma branch com PR aberto. O merge é seu.
 
-**Memória de design:** `game-design` (pilares, core loop, mecânicas aprovadas) e `tuning` (números, curvas, custos; só no repositório) já nascem no pack games. O Systems recebe tuning; o Dev e o QA de jogos não.
+**Não sabe qual chamar?** Começar ou especificar → `gd`; números → `systems`; avaliar build → `playtest`; implementar → `dev`; deixar bonito → `art`; deixar vivo → `anim`; mais conteúdo → `content`; tudo de uma vez → `sprint`; diagnóstico geral → `audit`.
+
+**Memória de design:** `game-design` (pilares, core loop, mecânicas aprovadas) e `tuning` (números, curvas, custos; só no repositório) já nascem no pack games. O Systems, o Playtest e o Content recebem tuning; o Dev e o QA de jogos não. Nos projetos de jogo, as personas também mantêm `design/` (pilares, GDD, simulações, playtests, auditorias), a bíblia visual e os créditos de assets.
 
 ```bash
 agentwsmmga context --agent games-gd --goal "sistema de crafting"
