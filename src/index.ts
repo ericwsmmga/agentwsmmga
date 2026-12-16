@@ -17,6 +17,7 @@ interface CliOptions {
   name?: string;
   tone?: string;
   dir?: string;
+  clean?: boolean;
 }
 
 function printHelp() {
@@ -29,7 +30,8 @@ function printHelp() {
   console.log(`  --pack <lista>         Packs de personas: ${PACKS.join(', ')} (padrão: software)`);
   console.log('  --name <nome>          Seu nome');
   console.log('  --tone <tom>           Tom de voz dos agentes');
-  console.log('  --dir <caminho>        Pasta do projeto (padrão: pasta atual)\n');
+  console.log('  --dir <caminho>        Pasta do projeto (padrão: pasta atual)');
+  console.log('  --clean                Reinstalação limpa: remove tudo do agentwsmmga no destino antes de gerar\n');
   console.log('Packs:');
   console.log('  software   agent-wsmmga-software-{po, dev, db, review, qa, commit}');
   console.log('  games      agent-wsmmga-games-{gd, systems, playtest, dev, review, qa, commit}');
@@ -79,6 +81,7 @@ function parseArgs(args: string[]): CliOptions {
   opts.name = valueOf('--name');
   opts.tone = valueOf('--tone');
   opts.dir = valueOf('--dir');
+  if (args.includes('--clean')) opts.clean = true;
   return opts;
 }
 
@@ -185,7 +188,7 @@ async function main() {
   name = name || 'Usuário';
   tone = tone || 'direto';
 
-  const result = generate({ envs: selectedEnvs, scope, packs, name, tone, dir: opts.dir });
+  const result = generate({ envs: selectedEnvs, scope, packs, name, tone, dir: opts.dir, clean: opts.clean });
 
   console.log(`\nPronto, ${name}! ${result.agents.length} skills de agentes foram geradas (${packs.join(' + ')}):`);
   for (const pack of packs) {
@@ -201,7 +204,9 @@ async function main() {
     console.log(`- Subagentes do Claude Code: ${result.subagentsDir}\n    ${SUBAGENTS.map(s => s.name).join(', ')}`);
   }
   if (result.removed.length) {
-    console.log(`- Removidos ${result.removed.length} arquivos com os nomes antigos (sem o pack no nome).`);
+    console.log(opts.clean
+      ? `- Reinstalação limpa: ${result.removed.length} skill(s)/subagente(s) anteriores removidos antes de gerar.`
+      : `- Removidos ${result.removed.length} arquivos com os nomes antigos (sem o pack no nome).`);
   }
   console.log('\nSe as skills não aparecerem, reinicie a IDE ou abra uma nova sessão do agente.\n');
 }

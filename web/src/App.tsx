@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, InstalledAgent, Memory, Meta, Project, api } from './api';
+import { Activity, GeneratePreset, InstalledAgent, Memory, Meta, Project, api } from './api';
 import { Room } from './Room';
 import { SessionTrees } from './SessionTrees';
 import { Badge, Card, PackBadge, shortPath, when } from './ui';
@@ -192,23 +192,75 @@ function ActivityTab({ meta, project, setProject }: { meta: Meta; project: strin
 
 /* ---------- Agentes instalados ---------- */
 
-function AgentsTab({ meta }: { meta: Meta }) {
+interface AgentGroup {
+  key: string;
+  label: string;
+  scope: 'global' | 'project';
+  location: string;
+  list: InstalledAgent[];
+}
+
+function AgentsTab({ meta, onReinstall }: { meta: Meta; onReinstall: (preset: GeneratePreset) => void }) {
   const [agents, setAgents] = useState<InstalledAgent[] | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState('');
   const [pack, setPack] = useState('todos');
 
-  useEffect(() => { api.agents().then(setAgents).catch(e => setError(e.message)); }, []);
+  const load = useCallback(() => { api.agents().then(setAgents).catch(e => setError(e.message)); }, []);
+  useEffect(load, [load]);
 
-  const groups = useMemo(() => {
-    const map = new Map<string, InstalledAgent[]>();
-    agents?.filter(a => pack === 'todos' || a.pack === pack).forEach(a => {
-      const key = a.scope === 'global' ? 'Global (todos os projetos)' : shortPath(a.location, meta.home);
-      map.set(key, [...(map.get(key) ?? []), a]);
+  const allGroups = useMemo(() => {
+    const map = new Map<string, AgentGroup>();
+    agents?.forEach(a => {
+      const key = `${a.scope}:${a.location}`;
+      const group = map.get(key) ?? {
+        key, scope: a.scope, location: a.location, list: [],
+        label: a.scope === 'global' ? 'Global (todos os projetos)' : shortPath(a.location, meta.home)
+      };
+      group.list.push(a);
+      map.set(key, group);
     });
-    return [...map.entries()];
-  }, [agents, pack, meta.home]);
+    return [...map.values()];
+  }, [agents, meta.home]);
 
+  const groups = allGroups
+    .map(g => ({ ...g, list: g.list.filter(a => pack === 'todos' || a.pack === pack) }))
+    .filter(g => g.list.length);
+
+  const legacyGroups = allGroups.filter(g => g.list.some(a => a.legacy));
   const legacy = agents?.filter(a => a.legacy).length ?? 0;
+
+  const target = (g: AgentGroup) => ({ scope: g.scope, dir: g.scope === 'project' ? g.location : undefined });
+
+  const run = (id: string, action: () => Promise<number>, done: (n: number) => string) => {
+    setBusy(id); setError(''); setNotice('');
+    action().then(n => setNotice(done(n))).catch(e => setError(e.message)).finally(() => { setBusy(''); load(); });
+  };
+
+  const cleanLegacy = () => run('legacy',
+    async () => (await Promise.all(legacyGroups.map(g => api.uninstall({ ...target(g), legacyOnly: true })))).reduce((n, r) => n + r.removed.length, 0),
+    n => `${n} item(ns) com nome antigo removido(s).`);
+
+  const removeAll = (g: AgentGroup) => {
+    if (!confirm(`Remover todas as skills e subagentes do agentwsmmga de "${g.label}"?\n\nSó sai o que foi gerado pelo agentwsmmga. Dá para gerar de novo depois na aba “Gerar packs”.`)) return;
+    run(g.key, async () => (await api.uninstall(target(g))).removed.length, n => `${n} item(ns) removido(s) de ${g.label}.`);
+  };
+
+  const reinstall = (g: AgentGroup) => {
+    const current = g.list.filter(a => !a.legacy);
+    const envs = [...new Set(g.list.filter(a => a.kind === 'skill').flatMap(a => a.envs))];
+    const packs = [...new Set(current.map(a => a.pack).filter(Boolean))];
+    onReinstall({
+      scope: g.scope,
+      dir: g.location,
+      envs: envs.length ? envs : ['claude-code'],
+      packs: packs.length ? packs : ['software'],
+      clean: true
+    });
+  };
+
+  const button = 'rounded-md px-2.5 py-1 text-xs font-medium disabled:opacity-40';
 
   return (
     <div className="space-y-4">
@@ -219,17 +271,34 @@ function AgentsTab({ meta }: { meta: Meta }) {
         ))}
       </div>
       <ErrorBox error={error} />
+      {notice && <p className="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3 text-sm text-emerald-200">{notice}</p>}
       {legacy > 0 && (
-        <p className="rounded-lg border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-200">
-          {legacy} item(ns) com o nome antigo (sem o pack). Gere os packs de novo na aba “Gerar packs” para trocar pelos nomes novos.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-200">
+          <p>
+            {legacy} item(ns) com o nome antigo (sem o pack) em: {legacyGroups.map(g => g.label).join(', ')}.
+            {' '}Gerar de novo só limpa o destino gerado, então dá para limpar aqui direto.
+          </p>
+          <button disabled={!!busy} onClick={cleanLegacy} className={`${button} bg-amber-300 text-amber-950 hover:bg-amber-200`}>
+            {busy === 'legacy' ? 'Limpando…' : 'Limpar nomes antigos'}
+          </button>
+        </div>
       )}
       {agents && !groups.length && <p className="text-zinc-500">Nenhum agente do agentwsmmga encontrado.</p>}
-      {groups.map(([location, list]) => (
-        <Card key={location}>
-          <h3 className="mb-3 font-medium">{location}</h3>
+      {groups.map(g => (
+        <Card key={g.key}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-medium">{g.label}</h3>
+            <div className="flex gap-2">
+              <button disabled={!!busy} onClick={() => reinstall(g)} title="Abre “Gerar packs” com este destino e a reinstalação limpa marcada"
+                className={`${button} bg-zinc-100 text-zinc-900 hover:bg-white`}>Reinstalar</button>
+              <button disabled={!!busy} onClick={() => removeAll(g)}
+                className={`${button} bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30 hover:bg-rose-500/25`}>
+                {busy === g.key ? 'Removendo…' : 'Remover tudo'}
+              </button>
+            </div>
+          </div>
           <div className="grid gap-2 md:grid-cols-2">
-            {list.map(a => (
+            {g.list.map(a => (
               <div key={a.file} className={`rounded-lg border p-3 ${a.legacy ? 'border-amber-800/60' : 'border-zinc-800'}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm">{a.id}</span>
@@ -330,11 +399,12 @@ function MemoriesTab({ meta, projects, project }: { meta: Meta; projects: Projec
 
 /* ---------- Gerar packs ---------- */
 
-function GenerateTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
-  const [envs, setEnvs] = useState<string[]>(['claude-code']);
-  const [packs, setPacks] = useState<string[]>(['software']);
-  const [scope, setScope] = useState<'global' | 'project'>('global');
-  const [dir, setDir] = useState(meta.defaultProject);
+function GenerateTab({ meta, projects, preset }: { meta: Meta; projects: Project[]; preset?: GeneratePreset }) {
+  const [envs, setEnvs] = useState<string[]>(preset?.envs ?? ['claude-code']);
+  const [packs, setPacks] = useState<string[]>(preset?.packs ?? ['software']);
+  const [scope, setScope] = useState<'global' | 'project'>(preset?.scope ?? 'global');
+  const [dir, setDir] = useState(preset?.scope === 'project' ? preset.dir : meta.defaultProject);
+  const [clean, setClean] = useState(preset?.clean ?? false);
   const [name, setName] = useState('');
   const [tone, setTone] = useState('direto');
   const [busy, setBusy] = useState(false);
@@ -345,8 +415,13 @@ function GenerateTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
 
   const submit = () => {
     setBusy(true); setError(''); setResult('');
-    api.generate({ envs, packs, scope, dir: scope === 'project' ? dir : undefined, name, tone })
-      .then(r => setResult(`${r.agents.length} skills geradas em ${r.skillRoots.join(', ')}${r.subagentsDir ? ` + subagentes em ${r.subagentsDir}` : ''}${r.removed.length ? `. ${r.removed.length} arquivo(s) com nome antigo removido(s).` : '.'} Abra uma nova sessão do agente para carregar.`))
+    if (clean && !confirm('Reinstalação limpa: remove todas as skills e subagentes do agentwsmmga desse destino (em todos os ambientes) e gera de novo só o que está marcado. Continuar?')) {
+      setBusy(false);
+      return;
+    }
+    const removedText = (n: number) => !n ? '' : clean ? `${n} item(ns) anterior(es) removido(s) antes. ` : `${n} arquivo(s) com nome antigo removido(s). `;
+    api.generate({ envs, packs, scope, dir: scope === 'project' ? dir : undefined, name, tone, clean })
+      .then(r => setResult(`${removedText(r.removed.length)}${r.agents.length} skills geradas em ${r.skillRoots.join(', ')}${r.subagentsDir ? ` + subagentes em ${r.subagentsDir}` : ''}. Abra uma nova sessão do agente para carregar.`))
       .catch(e => setError(e.message))
       .finally(() => setBusy(false));
   };
@@ -382,7 +457,7 @@ function GenerateTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
           <label className="flex items-center gap-2"><input type="radio" checked={scope === 'project'} onChange={() => setScope('project')} /> Num projeto</label>
           {scope === 'project' && (
             <select className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm" value={dir} onChange={e => setDir(e.target.value)}>
-              {[...new Set([meta.defaultProject, ...projects.map(p => p.dir)])].map(d => <option key={d} value={d}>{shortPath(d, meta.home)}</option>)}
+              {[...new Set([meta.defaultProject, ...(preset?.scope === 'project' ? [preset.dir] : []), ...projects.map(p => p.dir)])].map(d => <option key={d} value={d}>{shortPath(d, meta.home)}</option>)}
             </select>
           )}
         </fieldset>
@@ -392,9 +467,16 @@ function GenerateTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
         <label className="block text-sm text-zinc-400">Tom de voz
           <input className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-zinc-100" value={tone} onChange={e => setTone(e.target.value)} />
         </label>
+        <label className="flex items-start gap-2 rounded-lg border border-zinc-800 p-3 text-sm">
+          <input type="checkbox" className={`${check} mt-0.5`} checked={clean} onChange={() => setClean(!clean)} />
+          <span>
+            <span className="font-medium">Reinstalação limpa</span>
+            <span className="block text-zinc-400">Remove tudo do agentwsmmga nesse destino (todos os ambientes, nomes antigos e novos) antes de gerar.</span>
+          </span>
+        </label>
         <button disabled={busy || !envs.length || !packs.length} onClick={submit}
           className="w-full rounded-md bg-zinc-100 py-2 font-medium text-zinc-900 hover:bg-white disabled:opacity-40">
-          {busy ? 'Gerando…' : 'Gerar skills'}
+          {busy ? 'Gerando…' : clean ? 'Reinstalar do zero' : 'Gerar skills'}
         </button>
         {result && <p className="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3 text-sm text-emerald-200">{result}</p>}
         <ErrorBox error={error} />
@@ -412,6 +494,7 @@ export function App() {
     setProjectState(next);
     localStorage.setItem('wsmmga-project', next);
   };
+  const [preset, setPreset] = useState<GeneratePreset>();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [error, setError] = useState('');
@@ -430,16 +513,16 @@ export function App() {
         </div>
         <nav className="flex flex-wrap gap-1 rounded-lg bg-zinc-900 p-1">
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
+            <button key={t.id} onClick={() => { setPreset(undefined); setTab(t.id); }}
               className={`rounded-md px-3 py-1.5 text-sm ${tab === t.id ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-300 hover:bg-zinc-800'}`}>{t.label}</button>
           ))}
         </nav>
       </header>
       <ErrorBox error={error} />
       {meta && tab === 'atividade' && <ActivityTab meta={meta} project={project} setProject={setProject} />}
-      {meta && tab === 'agentes' && <AgentsTab meta={meta} />}
+      {meta && tab === 'agentes' && <AgentsTab meta={meta} onReinstall={p => { setPreset(p); setTab('gerar'); }} />}
       {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} project={project} />}
-      {meta && tab === 'gerar' && <GenerateTab meta={meta} projects={projects} />}
+      {meta && tab === 'gerar' && <GenerateTab key={preset ? `${preset.scope}:${preset.dir}` : 'novo'} meta={meta} projects={projects} preset={preset} />}
     </div>
   );
 }

@@ -229,6 +229,27 @@ test('validação de entrada: caminhos, packs, ambientes e corpo', async () => {
   assert.equal((await call('DELETE', '/qualquer')).status, 405);
 });
 
+test('POST /api/uninstall limpa nomes antigos ou tudo do destino', async () => {
+  const dir = fs.mkdtempSync(path.join(base, 'limpar-'));
+  const old = path.join(dir, '.agents', 'skills', 'agent-wsmmga-db');
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'SKILL.md'), '---\nname: agent-wsmmga-db\n---\n');
+  const gen = await call('POST', '/api/generate', { body: { envs: ['claude-code'], packs: ['software'], scope: 'project', dir, name: 'Eric', tone: 'direto', clean: true } });
+  assert.equal(gen.status, 200);
+  assert.equal(gen.json.removed.length, 1);
+
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'SKILL.md'), '---\nname: agent-wsmmga-db\n---\n');
+  const legacy = await call('POST', '/api/uninstall', { body: { scope: 'project', dir, legacyOnly: true } });
+  assert.deepEqual(legacy.json.removed, [old]);
+  const all = await call('POST', '/api/uninstall', { body: { scope: 'project', dir } });
+  assert.equal(all.json.removed.length, 6);
+  const global = await call('POST', '/api/uninstall', { body: { scope: 'global' } });
+  assert.equal(global.status, 200);
+  const bad = await call('POST', '/api/uninstall', { body: { scope: 'project', dir: 'relativo' } });
+  assert.equal(bad.status, 400);
+});
+
 test('recusa Host e Origin de fora (DNS rebinding e requisição forjada)', async () => {
   const host = await call('GET', '/api/meta', { headers: { host: `evil.com:${port}` } });
   assert.equal(host.status, 403);

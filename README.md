@@ -112,7 +112,13 @@ agentwsmmga --env claude-code,gemini --scope project --name "Seu Nome" --tone di
 agentwsmmga --env claude-code --pack games --name "Seu Nome" --tone direto
 ```
 
-Ao gerar de novo, a CLI remove as skills com os nomes antigos (sem o pack, ex.: `agent-wsmmga-dev`), mas só as que ela mesma criou.
+Ao gerar de novo, a CLI remove as skills com os nomes antigos (sem o pack, ex.: `agent-wsmmga-dev`) de todas as pastas de ambiente daquele destino (`.claude`, `.gemini`, `.agents`), mas só as que ela mesma criou.
+
+Para reinstalar do zero (por exemplo, para tirar um pack ou um ambiente que você não usa mais), use `--clean`: a CLI remove tudo o que ela gerou naquele destino, em todos os ambientes, e gera só o que foi pedido:
+
+```bash
+agentwsmmga --env claude-code --scope global --pack software,games --name "Seu Nome" --tone direto --clean
+```
 
 ### 3. Memória e Contexto dos Agentes
 
@@ -140,9 +146,9 @@ agentwsmmga ui            # abre http://127.0.0.1:4545
 Um painel em React, leve e só local, para acompanhar os agentes da sua máquina:
 
 - **Atividade:** cada conversa como uma árvore chat → skill → subagente, com status, última ação e a worktree de cada subagente. Dá para separar por projeto e ver numa **sala isométrica em pixel art**, com os agentes como personagens trabalhando, ou na **visão profissional**, em lista. Os dados vêm dos logs locais do Claude Code e são só lidos.
-- **Agentes instalados:** skills e subagentes por pack, ambiente e escopo (global ou projeto), com aviso de nomes antigos.
+- **Agentes instalados:** skills e subagentes por pack, ambiente e escopo (global ou projeto), com aviso de nomes antigos e botões para limpar os nomes antigos, **remover tudo** de um local ou **reinstalar** do zero.
 - **Memórias:** busca e filtros por pack e status, com botões para aprovar ou rejeitar as propostas.
-- **Gerar packs:** gera ou reinstala packs no global ou num projeto, sem terminal.
+- **Gerar packs:** gera ou reinstala packs no global ou num projeto, sem terminal, com a opção de reinstalação limpa.
 
 O servidor escuta só em `127.0.0.1` e recusa requisições de outros sites. Detalhes em [docs/painel.md](docs/painel.md).
 
