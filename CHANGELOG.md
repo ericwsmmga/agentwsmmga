@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.6.0...v1.7.0) (2026-12-16)
+
+
+### Features
+
+* mostra a árvore chat → skill → subagente e a sala em pixel art no painel ([304893a](https://github.com/ericwsmmga/agentwsmmga/commit/304893a3dc07c5e74dba9bbb64971727099c6cd0))
+
 # [1.6.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.5.0...v1.6.0) (2026-12-16)
 
 
