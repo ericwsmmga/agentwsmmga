@@ -147,7 +147,7 @@ function createApp(options) {
         }
         if (method === 'GET' && url.pathname === '/api/activity') {
             const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 7) || 7, 1), 90);
-            return send(res, 200, await (0, activity_1.readActivity)({ claudeHome: options.claudeHome, days }));
+            return send(res, 200, await (0, activity_1.readActivity)({ claudeHome: options.claudeHome, days, worktreeChanges: true }));
         }
         if (method === 'GET' && url.pathname === '/api/projects') {
             const projects = await knownProjects();
