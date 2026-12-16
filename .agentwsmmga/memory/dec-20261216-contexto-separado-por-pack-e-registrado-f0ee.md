@@ -1,7 +1,7 @@
 ---
 id: "dec-20261216-contexto-separado-por-pack-e-registrado-f0ee"
 type: "decision"
-status: "proposed"
+status: "approved"
 title: "Contexto separado por pack e registrado durante a conversa"
 tags: ["memoria", "contexto", "pack", "tokens"]
 pack: ""

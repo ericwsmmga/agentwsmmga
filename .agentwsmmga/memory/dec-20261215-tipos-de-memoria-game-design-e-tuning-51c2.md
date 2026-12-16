@@ -1,13 +1,14 @@
 ---
 id: "dec-20261215-tipos-de-memoria-game-design-e-tuning-51c2"
 type: "decision"
-status: "proposed"
+status: "approved"
 title: "Tipos de memória game-design e tuning"
 tags: ["memoria", "game", "tuning", "arquitetura"]
+pack: ""
 agents: []
 source: "Tarefa: pack de game development (branch feat/game-pack); src/memory/types.ts, src/context/profiles.ts"
 created: "2026-12-15"
-updated: "2026-12-15"
+updated: "2026-12-16"
 supersedes: []
 superseded_by: ""
 ---
