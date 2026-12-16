@@ -1,3 +1,10 @@
+# [1.5.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.4.0...v1.5.0) (2026-12-16)
+
+
+### Features
+
+* adiciona arte, animação, conteúdo e sprint ao pack games ([fa1b3db](https://github.com/ericwsmmga/agentwsmmga/commit/fa1b3dbc86efc6bff92af4fc7ecd9180dbbcb869))
+
 # [1.4.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.3.0...v1.4.0) (2026-12-16)
 
 
