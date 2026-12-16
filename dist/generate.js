@@ -37,6 +37,7 @@ exports.ALL_ENVS = exports.ENVIRONMENTS = void 0;
 exports.isEnvironment = isEnvironment;
 exports.baseDirFor = baseDirFor;
 exports.skillRootFor = skillRootFor;
+exports.uninstall = uninstall;
 exports.generate = generate;
 const fs = __importStar(require("fs"));
 const os = __importStar(require("os"));
@@ -80,8 +81,8 @@ function skillRootFor(env, scope, baseDir) {
     const info = exports.ENVIRONMENTS[env];
     return path.join(baseDir, ...(scope === 'global' ? info.globalDir : info.projectDir));
 }
-/** Só apaga uma pasta de skill antiga se ela foi gerada pelo agentwsmmga (apenas um SKILL.md com o nome esperado). */
-function removeLegacySkill(root, id, removed) {
+/** Só apaga uma pasta de skill se ela foi gerada pelo agentwsmmga (apenas um SKILL.md com o nome esperado). */
+function removeOurSkill(root, id, removed) {
     const dir = path.join(root, id);
     const file = path.join(dir, 'SKILL.md');
     try {
@@ -97,7 +98,7 @@ function removeLegacySkill(root, id, removed) {
         // não existe ou não é nossa: deixa como está
     }
 }
-function removeLegacySubagent(dir, name, removed) {
+function removeOurSubagent(dir, name, removed) {
     const file = path.join(dir, `${name}.md`);
     try {
         if (!fs.readFileSync(file, 'utf8').startsWith(`---\nname: ${name}\n`))
@@ -109,6 +110,35 @@ function removeLegacySubagent(dir, name, removed) {
         // não existe
     }
 }
+function listDir(dir) {
+    try {
+        return fs.readdirSync(dir);
+    }
+    catch {
+        return [];
+    }
+}
+const OUR_SKILL = /^(agent-)?wsmmga-/;
+/**
+ * Remove as skills e subagentes do agentwsmmga de um destino (global ou um projeto), em TODAS as pastas
+ * de ambiente, mesmo as que não estão sendo geradas agora. Só apaga o que tem a cara de gerado pelo
+ * agentwsmmga: pastas com outros arquivos além do SKILL.md, ou com outro name no frontmatter, ficam onde estão.
+ */
+function uninstall(options) {
+    const baseDir = baseDirFor(options.scope, options.dir, options.home);
+    const removed = [];
+    const roots = [...new Set(exports.ALL_ENVS.map(env => skillRootFor(env, options.scope, baseDir)))];
+    for (const root of roots) {
+        const ids = options.legacyOnly ? personas_1.LEGACY_SKILL_IDS : listDir(root).filter(e => OUR_SKILL.test(e));
+        ids.forEach(id => removeOurSkill(root, id, removed));
+    }
+    const agentsDir = path.join(baseDir, '.claude', 'agents');
+    const subs = options.legacyOnly
+        ? personas_1.LEGACY_SUBAGENTS
+        : listDir(agentsDir).filter(e => e.startsWith('wsmmga-') && e.endsWith('.md')).map(e => e.replace(/\.md$/, ''));
+    subs.forEach(name => removeOurSubagent(agentsDir, name, removed));
+    return removed;
+}
 /** Gera as skills (e os subagentes do Claude Code no pack games) e remove os nomes da versão anterior. */
 function generate(options) {
     const { envs, scope, packs } = options;
@@ -118,14 +148,14 @@ function generate(options) {
         throw new Error('Selecione pelo menos um pack.');
     const baseDir = baseDirFor(scope, options.dir, options.home);
     const agents = (0, personas_1.buildAgents)(options.name || 'Usuário', options.tone || 'direto', packs);
-    const removed = [];
+    // Nomes antigos saem de todas as pastas de ambiente do destino, não só das que estão sendo geradas.
+    const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean });
     const skillRoots = new Map();
     for (const env of envs) {
         const root = skillRootFor(env, scope, baseDir);
         skillRoots.set(root, [...(skillRoots.get(root) ?? []), env]);
     }
     for (const root of skillRoots.keys()) {
-        personas_1.LEGACY_SKILL_IDS.forEach(id => removeLegacySkill(root, id, removed));
         for (const agent of agents) {
             const targetDir = path.join(root, agent.id);
             fs.mkdirSync(targetDir, { recursive: true });
@@ -136,7 +166,6 @@ function generate(options) {
     let subagentsDir;
     if (envs.includes('claude-code')) {
         const agentsDir = path.join(baseDir, '.claude', 'agents');
-        personas_1.LEGACY_SUBAGENTS.forEach(name => removeLegacySubagent(agentsDir, name, removed));
         if (packs.includes('games')) {
             subagentsDir = agentsDir;
             fs.mkdirSync(subagentsDir, { recursive: true });

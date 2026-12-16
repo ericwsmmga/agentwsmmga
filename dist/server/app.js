@@ -204,7 +204,8 @@ function createApp(options) {
                 name: String(body.name ?? '').slice(0, 80),
                 tone: String(body.tone ?? '').slice(0, 80),
                 dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined,
-                home: options.home
+                home: options.home,
+                clean: body.clean === true
             });
             return send(res, 200, {
                 agents: result.agents.map(a => a.id),
@@ -212,6 +213,17 @@ function createApp(options) {
                 subagentsDir: result.subagentsDir ?? null,
                 removed: result.removed
             });
+        }
+        if (method === 'POST' && url.pathname === '/api/uninstall') {
+            const body = await readJson(req);
+            const scope = body.scope === 'global' ? 'global' : 'project';
+            const removed = (0, generate_1.uninstall)({
+                scope,
+                dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined,
+                home: options.home,
+                legacyOnly: body.legacyOnly === true
+            });
+            return send(res, 200, { removed });
         }
         throw new HttpError(404, 'Rota não encontrada.');
     }

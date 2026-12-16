@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
-import { ALL_ENVS, Scope, generate, isEnvironment } from '../generate';
+import { ALL_ENVS, Scope, generate, isEnvironment, uninstall } from '../generate';
 import { loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
 import { MEMORY_STATUSES, MEMORY_TYPES, TYPE_LABELS, isMemoryStatus } from '../memory/types';
 import { PACKS, isPack } from '../packs';
@@ -186,7 +186,8 @@ export function createApp(options: AppOptions) {
         name: String(body.name ?? '').slice(0, 80),
         tone: String(body.tone ?? '').slice(0, 80),
         dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined,
-        home: options.home
+        home: options.home,
+        clean: body.clean === true
       });
       return send(res, 200, {
         agents: result.agents.map(a => a.id),
@@ -194,6 +195,18 @@ export function createApp(options: AppOptions) {
         subagentsDir: result.subagentsDir ?? null,
         removed: result.removed
       });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/uninstall') {
+      const body = await readJson(req);
+      const scope: Scope = body.scope === 'global' ? 'global' : 'project';
+      const removed = uninstall({
+        scope,
+        dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined,
+        home: options.home,
+        legacyOnly: body.legacyOnly === true
+      });
+      return send(res, 200, { removed });
     }
 
     throw new HttpError(404, 'Rota não encontrada.');

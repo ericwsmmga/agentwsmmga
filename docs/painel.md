@@ -13,11 +13,21 @@ Painel em React para ver e manipular os agentes da sua máquina. O servidor é o
 | Aba | O que mostra | De onde vem |
 | --- | --- | --- |
 | Atividade | Chamadas de skills e subagentes do agentwsmmga, sessões rodando agora (log alterado nos últimos 2 minutos), mais usados, projeto de cada chamada | `~/.claude/projects/*/*.jsonl` (logs locais do Claude Code; use `CLAUDE_CONFIG_DIR` para outra pasta) |
-| Agentes instalados | Skills e subagentes por pack, ambiente e escopo, com aviso de nomes antigos | pastas de skills de cada ambiente, no global e nos projetos vistos nos logs |
+| Agentes instalados | Skills e subagentes por pack, ambiente e escopo, com aviso de nomes antigos e botões de limpar, remover tudo e reinstalar | pastas de skills de cada ambiente, no global e nos projetos vistos nos logs |
 | Memórias | Memórias de um projeto, com busca, filtros por pack e status, e botões de aprovar ou rejeitar | `.agentwsmmga/memory/` do projeto e `~/.agentwsmmga/memory/` |
-| Gerar packs | Gera ou reinstala packs no global ou num projeto | mesma lógica do `agentwsmmga --env ... --pack ...` |
+| Gerar packs | Gera ou reinstala packs no global ou num projeto, com opção de reinstalação limpa | mesma lógica do `agentwsmmga --env ... --pack ...` |
 
 Só a aba Atividade lê os logs do Claude Code, e só as linhas que citam `wsmmga-`. Nada é enviado para fora da máquina.
+
+## Agentes instalados: limpar, remover e reinstalar
+
+Cada local (Global ou um projeto) aparece num cartão próprio. Gerar de novo só mexe no destino que está sendo gerado: uma skill antiga instalada num projeto (por exemplo em `~/Development/.agents/skills`, do Codex ou do Antigravity) continua lá depois de regenerar o global. Por isso a aba tem:
+
+- **Limpar nomes antigos:** aparece no aviso amarelo e remove só as skills e subagentes da versão anterior (sem o pack no nome), em todos os locais listados.
+- **Remover tudo:** remove do local todas as skills e subagentes do agentwsmmga, em todos os ambientes. Pede confirmação.
+- **Reinstalar:** abre a aba Gerar packs com o local, os ambientes e os packs que estão lá, e com a **reinstalação limpa** marcada. Ela remove tudo do agentwsmmga no destino e gera de novo só o que estiver marcado (igual a `agentwsmmga ... --clean`).
+
+Só sai o que tem a cara de gerado pelo agentwsmmga: uma pasta de skill com outros arquivos além do `SKILL.md`, ou com outro `name` no frontmatter, fica onde está. Depois de reinstalar, abra uma nova sessão do agente para carregar as skills.
 
 ## Atividade: sala e visão profissional
 

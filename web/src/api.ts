@@ -29,6 +29,9 @@ export interface InstalledAgent {
   location: string; envs: string[]; file: string; legacy: boolean; updated: string;
 }
 
+/** Destino pré-preenchido na aba Gerar (botão Reinstalar da aba Agentes). */
+export interface GeneratePreset { scope: 'global' | 'project'; dir: string; envs: string[]; packs: string[]; clean: boolean }
+
 export interface Project { dir: string; name: string; hasMemory: boolean }
 
 export interface Memory {
@@ -56,6 +59,7 @@ export const api = {
   agents: () => request<InstalledAgent[]>('/api/agents'),
   memories: (repo: string) => request<MemoriesResponse>(`/api/memories?repo=${encodeURIComponent(repo)}`),
   setStatus: (repo: string, id: string, status: string) => post<{ id: string; status: string }>('/api/memories/status', { repo, id, status }),
-  generate: (body: { envs: string[]; packs: string[]; scope: string; dir?: string; name: string; tone: string }) =>
-    post<{ agents: string[]; skillRoots: string[]; subagentsDir: string | null; removed: string[] }>('/api/generate', body)
+  generate: (body: { envs: string[]; packs: string[]; scope: string; dir?: string; name: string; tone: string; clean?: boolean }) =>
+    post<{ agents: string[]; skillRoots: string[]; subagentsDir: string | null; removed: string[] }>('/api/generate', body),
+  uninstall: (body: { scope: string; dir?: string; legacyOnly?: boolean }) => post<{ removed: string[] }>('/api/uninstall', body)
 };

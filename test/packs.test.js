@@ -6,7 +6,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { buildAgents, parsePacks, renderSkill, packOf } = require('../dist/personas');
-const { generate } = require('../dist/generate');
+const { generate, uninstall } = require('../dist/generate');
 const { addMemory, loadMemories, resolveRepo, renderIndex } = require('../dist/memory/store');
 const { normalizeAgent } = require('../dist/memory/types');
 const { buildContext } = require('../dist/context/engine');
@@ -178,6 +178,54 @@ test('gerar de novo remove só as skills e subagentes com os nomes antigos gerad
   assert.equal(fs.existsSync(path.join(agents, 'wsmmga-design-critic.md')), false);
   assert.equal(fs.existsSync(path.join(agents, 'meu-agente.md')), true);
   assert.equal(fs.existsSync(path.join(skills, 'agent-wsmmga-games-gd', 'SKILL.md')), true);
+});
+
+test('nomes antigos saem de todas as pastas de ambiente do destino, mesmo as que não estão sendo geradas', () => {
+  const dir = tmpDir();
+  const codex = path.join(dir, '.agents', 'skills', 'agent-wsmmga-po');
+  fs.mkdirSync(codex, { recursive: true });
+  fs.writeFileSync(path.join(codex, 'SKILL.md'), '---\nname: agent-wsmmga-po\n---\n');
+  const result = generate({ envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir });
+  assert.deepEqual(result.removed, [codex]);
+  assert.equal(fs.existsSync(codex), false);
+});
+
+test('uninstall remove tudo do agentwsmmga do destino, e só o que foi gerado por ele', () => {
+  const dir = tmpDir();
+  generate({ envs: ['claude-code', 'codex', 'gemini'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
+  const skills = path.join(dir, '.claude', 'skills');
+  const agents = path.join(dir, '.claude', 'agents');
+  // Itens do usuário: outra skill, skill nossa com arquivo extra e subagente com outro name.
+  fs.mkdirSync(path.join(skills, 'minha-skill'));
+  fs.writeFileSync(path.join(skills, 'minha-skill', 'SKILL.md'), '---\nname: minha-skill\n---\n');
+  fs.writeFileSync(path.join(skills, 'agent-wsmmga-software-dev', 'notas.md'), 'meu');
+  fs.writeFileSync(path.join(agents, 'wsmmga-meu.md'), '---\nname: outro-nome\n---\n');
+
+  const legacyOnly = uninstall({ scope: 'project', dir, legacyOnly: true });
+  assert.deepEqual(legacyOnly, []);
+
+  const removed = uninstall({ scope: 'project', dir });
+  // 18 skills x 3 pastas (claude, agents, gemini) - 1 com arquivo extra + 8 subagentes
+  assert.equal(removed.length, 18 * 3 - 1 + 8);
+  assert.deepEqual(fs.readdirSync(skills).sort(), ['agent-wsmmga-software-dev', 'minha-skill']);
+  assert.deepEqual(fs.readdirSync(agents), ['wsmmga-meu.md']);
+  assert.deepEqual(fs.readdirSync(path.join(dir, '.agents', 'skills')), []);
+  assert.deepEqual(uninstall({ scope: 'project', dir: tmpDir() }), []);
+});
+
+test('generate com clean reinstala do zero: tira o pack que não foi marcado', () => {
+  const dir = tmpDir();
+  generate({ envs: ['claude-code'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
+  const result = generate({ envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir, clean: true });
+  assert.equal(result.removed.length, 18 + 8);
+  const skills = fs.readdirSync(path.join(dir, '.claude', 'skills'));
+  assert.equal(skills.length, 6);
+  assert.ok(skills.every(s => s.startsWith('agent-wsmmga-software-')));
+  assert.deepEqual(fs.readdirSync(path.join(dir, '.claude', 'agents')), []);
+
+  const out = runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', dir, '--clean']);
+  assert.match(out.stdout, /Reinstalação limpa: 6 skill/);
+  assert.equal(fs.readdirSync(path.join(dir, '.claude', 'skills')).length, 12);
 });
 
 test('generate no escopo global usa o home informado e valida as entradas', () => {
