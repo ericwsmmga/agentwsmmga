@@ -95,6 +95,8 @@ function scoreMemories(memories, terms, options = {}) {
             continue;
         if (agent && memory.agents.length > 0 && !memory.agents.includes(agent))
             continue;
+        if (options.pack && memory.pack && memory.pack !== options.pack)
+            continue;
         const titleTokens = tokenize(memory.title);
         const tagTokens = memory.tags.flatMap(tokenize);
         const bodyTokens = tokenize(memory.body);
@@ -151,6 +153,7 @@ function buildContext(request) {
     const ranked = scoreMemories(memories, terms, {
         types,
         agent,
+        pack: request.pack ?? profile.pack,
         focusTags: profile.focusTags,
         includeInactive: request.includeInactive,
         requireMatch: terms.length > 0
@@ -174,6 +177,7 @@ function buildContext(request) {
             content: text,
             truncated,
             tags: memory.tags,
+            pack: memory.pack,
             scope: memory.scope,
             source: memory.source,
             file: memory.scope === 'repo' ? path.relative(request.repo.root, memory.file) : memory.file,
@@ -207,6 +211,8 @@ function renderContextMarkdown(ctx) {
     lines.push(`# Contexto para agent-wsmmga-${ctx.agent} (${ctx.profile.label})`);
     lines.push('');
     lines.push(`- Repositório: ${ctx.repo.name}`);
+    if (ctx.profile.pack)
+        lines.push(`- Pack: ${ctx.profile.pack} (memórias do pack e compartilhadas)`);
     lines.push(`- Objetivo: ${ctx.goal || '(não informado)'}`);
     lines.push(`- Tipos consultados: ${ctx.types.map(t => types_1.TYPE_LABELS[t]).join(', ')}`);
     lines.push('');

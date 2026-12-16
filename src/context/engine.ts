@@ -41,6 +41,8 @@ export interface SearchOptions {
   /** Inclui rejeitadas e substituídas. Por padrão ficam de fora. */
   includeInactive?: boolean;
   agent?: string;
+  /** Só memórias deste pack ou compartilhadas (sem pack). */
+  pack?: string;
   focusTags?: string[];
   /** Exige pelo menos um termo encontrado (exceto em preferências). */
   requireMatch?: boolean;
@@ -74,6 +76,7 @@ export function scoreMemories(memories: Memory[], terms: string[], options: Sear
     if (options.types && !options.types.includes(memory.type)) continue;
     if (statuses && !statuses.includes(memory.status)) continue;
     if (agent && memory.agents.length > 0 && !memory.agents.includes(agent)) continue;
+    if (options.pack && memory.pack && memory.pack !== options.pack) continue;
 
     const titleTokens = tokenize(memory.title);
     const tagTokens = memory.tags.flatMap(tokenize);
@@ -118,6 +121,8 @@ export interface ContextRequest {
   /** Palavras-chave extras além do objetivo. */
   keywords?: string[];
   includeInactive?: boolean;
+  /** Sobrescreve o pack do perfil. */
+  pack?: string;
   limit?: number;
   budget?: number;
 }
@@ -130,6 +135,7 @@ export interface ContextItem {
   content: string;
   truncated: boolean;
   tags: string[];
+  pack: string;
   scope: 'repo' | 'global';
   source: string;
   file: string;
@@ -181,6 +187,7 @@ export function buildContext(request: ContextRequest): ContextResult {
   const ranked = scoreMemories(memories, terms, {
     types,
     agent,
+    pack: request.pack ?? profile.pack,
     focusTags: profile.focusTags,
     includeInactive: request.includeInactive,
     requireMatch: terms.length > 0
@@ -205,6 +212,7 @@ export function buildContext(request: ContextRequest): ContextResult {
       content: text,
       truncated,
       tags: memory.tags,
+      pack: memory.pack,
       scope: memory.scope,
       source: memory.source,
       file: memory.scope === 'repo' ? path.relative(request.repo.root, memory.file) : memory.file,
@@ -241,6 +249,7 @@ export function renderContextMarkdown(ctx: ContextResult): string {
   lines.push(`# Contexto para agent-wsmmga-${ctx.agent} (${ctx.profile.label})`);
   lines.push('');
   lines.push(`- Repositório: ${ctx.repo.name}`);
+  if (ctx.profile.pack) lines.push(`- Pack: ${ctx.profile.pack} (memórias do pack e compartilhadas)`);
   lines.push(`- Objetivo: ${ctx.goal || '(não informado)'}`);
   lines.push(`- Tipos consultados: ${ctx.types.map(t => TYPE_LABELS[t]).join(', ')}`);
   lines.push('');

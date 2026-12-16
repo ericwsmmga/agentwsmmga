@@ -2,65 +2,64 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DEFAULT_PROFILE = exports.AGENT_PROFILES = void 0;
 exports.profileFor = profileFor;
-exports.AGENT_PROFILES = {
-    po: {
-        id: 'po',
-        label: 'Product Owner',
+const types_1 = require("../memory/types");
+const SOFTWARE = [
+    { id: 'software-po', label: 'Product Owner', pack: 'software',
         types: ['business-rule', 'decision', 'preference'],
-        focusTags: ['requisito', 'negocio', 'escopo', 'produto', 'usuario', 'regra'],
-        limit: 8,
-        budget: 4000
-    },
-    dev: {
-        id: 'dev',
-        label: 'Dev Senior',
+        focusTags: ['requisito', 'negocio', 'escopo', 'produto', 'usuario', 'regra'], limit: 8, budget: 4000 },
+    { id: 'software-dev', label: 'Dev Senior', pack: 'software',
         types: ['decision', 'business-rule', 'repo-knowledge', 'preference'],
-        focusTags: ['arquitetura', 'codigo', 'padrao', 'api', 'stack', 'teste', 'seguranca'],
-        limit: 10,
-        budget: 5000
-    },
-    db: {
-        id: 'db',
-        label: 'Especialista DB',
+        focusTags: ['arquitetura', 'codigo', 'padrao', 'api', 'stack', 'teste', 'seguranca'], limit: 10, budget: 5000 },
+    { id: 'software-db', label: 'Especialista DB', pack: 'software',
         types: ['decision', 'business-rule', 'repo-knowledge'],
-        focusTags: ['banco', 'dados', 'schema', 'query', 'indice', 'migracao', 'persistencia'],
-        limit: 8,
-        budget: 4000
-    },
-    review: {
-        id: 'review',
-        label: 'Code Reviewer',
+        focusTags: ['banco', 'dados', 'schema', 'query', 'indice', 'migracao', 'persistencia'], limit: 8, budget: 4000 },
+    { id: 'software-review', label: 'Code Reviewer', pack: 'software',
         types: ['decision', 'business-rule', 'preference', 'repo-knowledge'],
-        focusTags: ['padrao', 'seguranca', 'arquitetura', 'teste', 'revisao'],
-        limit: 10,
-        budget: 5000
-    },
-    qa: {
-        id: 'qa',
-        label: 'Analista QA',
+        focusTags: ['padrao', 'seguranca', 'arquitetura', 'teste', 'revisao'], limit: 10, budget: 5000 },
+    { id: 'software-qa', label: 'Analista QA', pack: 'software',
         types: ['business-rule', 'decision', 'repo-knowledge'],
-        focusTags: ['teste', 'qualidade', 'regra', 'validacao', 'borda'],
-        limit: 8,
-        budget: 4000
-    },
-    commit: {
-        id: 'commit',
-        label: 'Especialista de Versionamento',
+        focusTags: ['teste', 'qualidade', 'regra', 'validacao', 'borda'], limit: 8, budget: 4000 },
+    { id: 'software-commit', label: 'Especialista de Versionamento', pack: 'software',
         types: ['preference', 'repo-knowledge'],
-        focusTags: ['git', 'branch', 'commit', 'release', 'versionamento', 'changelog'],
-        limit: 6,
-        budget: 2500
-    }
-};
+        focusTags: ['git', 'branch', 'commit', 'release', 'versionamento', 'changelog'], limit: 6, budget: 2500 }
+];
+// Pack games: perfis enxutos para economizar contexto. tuning fica só com quem balanceia ou avalia o feel.
+const GAMES = [
+    { id: 'games-gd', label: 'Game Designer', pack: 'games',
+        types: ['game-design', 'decision', 'preference'],
+        focusTags: ['pilar', 'loop', 'mecanica', 'jogador', 'progressao', 'nivel', 'narrativa'], limit: 8, budget: 4000 },
+    { id: 'games-systems', label: 'Sistemas, Economia e Balanceamento', pack: 'games',
+        types: ['tuning', 'game-design', 'decision'],
+        focusTags: ['economia', 'balanceamento', 'curva', 'recurso', 'dificuldade', 'recompensa'], limit: 8, budget: 4000 },
+    { id: 'games-playtest', label: 'Playtest e Game Feel', pack: 'games',
+        types: ['game-design', 'tuning', 'repo-knowledge'],
+        focusTags: ['feel', 'feedback', 'ritmo', 'input', 'confusao', 'diversao'], limit: 6, budget: 3000 },
+    { id: 'games-dev', label: 'Dev de Jogos', pack: 'games',
+        types: ['game-design', 'decision', 'repo-knowledge', 'preference'],
+        focusTags: ['engine', 'arquitetura', 'codigo', 'padrao', 'cena', 'performance', 'teste'], limit: 10, budget: 5000 },
+    { id: 'games-review', label: 'Code Reviewer de Jogos', pack: 'games',
+        types: ['decision', 'game-design', 'preference', 'repo-knowledge'],
+        focusTags: ['padrao', 'performance', 'arquitetura', 'teste', 'revisao'], limit: 10, budget: 5000 },
+    { id: 'games-qa', label: 'QA de Jogos', pack: 'games',
+        types: ['game-design', 'decision', 'repo-knowledge'],
+        focusTags: ['teste', 'criterio', 'borda', 'exploit', 'validacao'], limit: 8, budget: 4000 },
+    { id: 'games-commit', label: 'Versionamento de Jogos', pack: 'games',
+        types: ['preference', 'repo-knowledge'],
+        focusTags: ['git', 'branch', 'commit', 'release', 'lfs', 'build'], limit: 6, budget: 2500 }
+];
+exports.AGENT_PROFILES = Object.fromEntries([...SOFTWARE, ...GAMES].map(p => [p.id, p]));
 /** Perfil usado quando o agente informado não é uma das personas conhecidas. */
 exports.DEFAULT_PROFILE = {
     id: 'generic',
     label: 'Agente',
+    pack: '',
     types: ['decision', 'business-rule', 'preference', 'repo-knowledge'],
     focusTags: [],
     limit: 8,
     budget: 4000
 };
+/** Aceita o id atual (software-dev), o nome da skill ou o id antigo (dev). */
 function profileFor(agent) {
-    return exports.AGENT_PROFILES[agent] ?? { ...exports.DEFAULT_PROFILE, id: agent || exports.DEFAULT_PROFILE.id };
+    const id = (0, types_1.normalizeAgent)(agent);
+    return exports.AGENT_PROFILES[id] ?? { ...exports.DEFAULT_PROFILE, id: id || exports.DEFAULT_PROFILE.id };
 }

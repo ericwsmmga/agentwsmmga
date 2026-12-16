@@ -1,0 +1,234 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+
+const { createApp } = require('../dist/server/app');
+const { readActivity } = require('../dist/server/activity');
+const { scanInstalled } = require('../dist/server/scan');
+const { runUi } = require('../dist/server/command');
+const { addMemory, resolveRepo } = require('../dist/memory/store');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agentwsmmga-server-'));
+
+let base, home, claudeHome, project, staticDir, app, port;
+
+function writeSession(projectDir, sessionId, lines, mtime) {
+  const dir = path.join(claudeHome, 'projects', projectDir.replace(/[\\/]/g, '-'));
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${sessionId}.jsonl`);
+  fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n');
+  if (mtime) fs.utimesSync(file, mtime / 1000, mtime / 1000);
+  return file;
+}
+
+function call(method, urlPath, { body, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? undefined : JSON.stringify(body);
+    const req = http.request({
+      host: '127.0.0.1', port, method, path: urlPath,
+      headers: { host: `127.0.0.1:${port}`, ...(data ? { 'content-type': 'application/json' } : {}), ...headers }
+    }, res => {
+      let text = '';
+      res.on('data', c => (text += c));
+      res.on('end', () => {
+        let json;
+        try { json = JSON.parse(text); } catch { json = undefined; }
+        resolve({ status: res.statusCode, json, text, type: res.headers['content-type'] });
+      });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+before(async () => {
+  base = tmp();
+  home = path.join(base, 'home');
+  claudeHome = path.join(home, '.claude');
+  project = path.join(base, 'jogo');
+  staticDir = path.join(base, 'web');
+  fs.mkdirSync(path.join(project, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(staticDir, 'assets'), { recursive: true });
+  fs.writeFileSync(path.join(staticDir, 'index.html'), '<html>painel</html>');
+  fs.writeFileSync(path.join(staticDir, 'assets', 'app.js'), 'console.log(1)');
+  process.env.AGENTWSMMGA_HOME = path.join(base, 'agentwsmmga-home');
+
+  const now = Date.now();
+  writeSession(project, 'sessao-ativa', [
+    { type: 'user', cwd: project, sessionId: 'sessao-ativa', timestamp: '2026-12-16T10:00:00.000Z', message: { content: '<command-name>/agent-wsmmga-games-gd</command-name>' } },
+    { type: 'assistant', cwd: project, sessionId: 'sessao-ativa', timestamp: '2026-12-16T10:01:00.000Z', message: { content: [
+      { type: 'tool_use', name: 'Agent', input: { subagent_type: 'wsmmga-games-researcher' } },
+      { type: 'tool_use', name: 'Skill', input: { skill: 'outra-skill' } }
+    ] } },
+    'linha que não é json wsmmga-'
+  ], now);
+  writeSession('/outro/projeto', 'sessao-antiga', [
+    { type: 'assistant', cwd: '/outro/projeto', sessionId: 'sessao-antiga', timestamp: '2026-12-15T10:00:00.000Z', message: { content: [
+      { type: 'tool_use', name: 'Skill', input: { skill: 'agent-wsmmga-dev' } }
+    ] } }
+  ], now - 3600_000);
+  writeSession('/projeto/sem-agentes', 'sem-uso', [{ type: 'user', cwd: '/projeto/sem-agentes', message: { content: 'oi' } }], now);
+  writeSession('/velho', 'velho', [{ type: 'assistant', cwd: '/velho', message: { content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'agent-wsmmga-po' } }] } }], now - 40 * 86_400_000);
+
+  app = createApp({ home, claudeHome, staticDir, defaultProject: project, version: '9.9.9' });
+  port = await app.listen(0);
+});
+
+after(() => app.close());
+
+test('readActivity extrai só chamadas do agentwsmmga, com pack, sessão ativa e projetos', async () => {
+  const result = await readActivity({ claudeHome, days: 7 });
+  assert.equal(result.scannedFiles, 3);
+  assert.deepEqual(result.events.map(e => [e.kind, e.name, e.pack]), [
+    ['subagent', 'wsmmga-games-researcher', 'games'],
+    ['comando', 'agent-wsmmga-games-gd', 'games'],
+    ['skill', 'agent-wsmmga-dev', 'software']
+  ]);
+  const ativa = result.sessions.find(s => s.sessionId === 'sessao-ativa');
+  assert.equal(ativa.active, true);
+  assert.equal(ativa.project, project);
+  assert.equal(result.sessions.find(s => s.sessionId === 'sessao-antiga').active, false);
+  assert.ok(result.projects.includes('/projeto/sem-agentes'));
+  assert.ok(!result.projects.includes('/velho'));
+  assert.deepEqual(await readActivity({ claudeHome: path.join(base, 'nada') }), { events: [], sessions: [], projects: [], scannedFiles: 0 });
+});
+
+test('scanInstalled lista skills e subagentes por escopo, pack e ambiente, marcando nomes antigos', async () => {
+  const gen = await call('POST', '/api/generate', { body: { envs: ['claude-code', 'codex'], packs: ['games'], scope: 'project', dir: project, name: 'Eric', tone: 'direto' } });
+  assert.equal(gen.status, 200, gen.text);
+  assert.equal(gen.json.agents.length, 7);
+  assert.equal(gen.json.subagentsDir, path.join(project, '.claude', 'agents'));
+
+  const legacy = path.join(home, '.claude', 'skills', 'agent-wsmmga-dev');
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(path.join(legacy, 'SKILL.md'), '---\nname: agent-wsmmga-dev\ndescription: antiga\n---\n');
+  fs.mkdirSync(path.join(home, '.claude', 'skills', 'outra-skill'), { recursive: true });
+
+  const found = scanInstalled(home, [project]);
+  const gd = found.find(a => a.id === 'agent-wsmmga-games-gd');
+  assert.equal(gd.scope, 'project');
+  assert.equal(gd.pack, 'games');
+  assert.deepEqual(gd.envs, ['claude-code']);
+  assert.equal(found.filter(a => a.kind === 'subagent').length, 3);
+  const old = found.find(a => a.id === 'agent-wsmmga-dev');
+  assert.equal(old.legacy, true);
+  assert.equal(old.scope, 'global');
+  assert.ok(!found.some(a => a.id === 'outra-skill'));
+});
+
+test('GET /api/meta, /api/projects, /api/agents e /api/activity', async () => {
+  const meta = await call('GET', '/api/meta');
+  assert.equal(meta.json.version, '9.9.9');
+  assert.deepEqual(meta.json.packs.map(p => p.id), ['software', 'games']);
+  assert.equal(meta.json.packs[1].agents.length, 7);
+
+  const projects = await call('GET', '/api/projects');
+  assert.ok(projects.json.some(p => p.dir === project));
+
+  const agents = await call('GET', `/api/agents?project=${encodeURIComponent(project)}`);
+  assert.ok(agents.json.some(a => a.id === 'wsmmga-games-researcher'));
+
+  const activity = await call('GET', '/api/activity?days=500');
+  assert.equal(activity.json.events.length, 4);
+});
+
+test('memórias: listar, aprovar pelo painel e regerar o índice', async () => {
+  const repo = resolveRepo(project);
+  const mem = addMemory(repo, { type: 'game-design', title: 'Pilar exploração', body: 'Explorar compensa.' });
+
+  const list = await call('GET', `/api/memories?repo=${encodeURIComponent(project)}`);
+  assert.equal(list.status, 200);
+  const item = list.json.memories.find(m => m.id === mem.id);
+  assert.equal(item.pack, 'games');
+  assert.equal(item.file, path.join('.agentwsmmga', 'memory', `${mem.id}.md`));
+
+  const ok = await call('POST', '/api/memories/status', { body: { repo: project, id: mem.id, status: 'approved' } });
+  assert.deepEqual(ok.json, { id: mem.id, status: 'approved' });
+  assert.doesNotMatch(fs.readFileSync(path.join(project, '.agentwsmmga', 'INDEX.md'), 'utf8'), /\[proposta\] Pilar/);
+
+  const bad = await call('POST', '/api/memories/status', { body: { repo: project, id: mem.id, status: 'talvez' } });
+  assert.equal(bad.status, 400);
+  const missing = await call('POST', '/api/memories/status', { body: { repo: project, id: 'nao-existe', status: 'approved' } });
+  assert.match(missing.json.error, /não encontrada/);
+
+  const index = await call('POST', '/api/memories/index', { body: { repo: project } });
+  assert.equal(index.json.file, path.join(project, '.agentwsmmga', 'INDEX.md'));
+});
+
+test('validação de entrada: caminhos, packs, ambientes e corpo', async () => {
+  const relative = await call('GET', '/api/memories?repo=relativo');
+  assert.equal(relative.status, 400);
+  assert.match(relative.json.error, /absoluto/);
+  const absent = await call('GET', `/api/memories?repo=${encodeURIComponent(path.join(base, 'nao-existe'))}`);
+  assert.match(absent.json.error, /não encontrada/);
+
+  const badPack = await call('POST', '/api/generate', { body: { envs: ['claude-code'], packs: ['viagens'], scope: 'global' } });
+  assert.match(badPack.json.error, /Packs inválidos/);
+  const badEnv = await call('POST', '/api/generate', { body: { envs: ['vim'], packs: ['software'], scope: 'global' } });
+  assert.match(badEnv.json.error, /Ambientes inválidos/);
+  const noDir = await call('POST', '/api/generate', { body: { envs: ['claude-code'], packs: ['software'], scope: 'project' } });
+  assert.match(noDir.json.error, /dir/);
+
+  const global = await call('POST', '/api/generate', { body: { envs: ['gemini'], packs: ['software'], scope: 'global' } });
+  assert.equal(global.status, 200);
+  assert.ok(fs.existsSync(path.join(home, '.gemini', 'skills', 'agent-wsmmga-software-po', 'SKILL.md')));
+
+  const notJson = await call('POST', '/api/generate', { headers: { 'content-type': 'text/plain' } });
+  assert.equal(notJson.status, 415);
+  const broken = await new Promise(resolve => {
+    const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: '/api/generate', headers: { host: `127.0.0.1:${port}`, 'content-type': 'application/json' } }, res => resolve(res.statusCode));
+    req.end('{quebrado');
+  });
+  assert.equal(broken, 400);
+  const big = await call('POST', '/api/generate', { body: { lixo: 'x'.repeat(70 * 1024) } });
+  assert.equal(big.status, 413);
+
+  assert.equal((await call('GET', '/api/nada')).status, 404);
+  assert.equal((await call('DELETE', '/qualquer')).status, 405);
+});
+
+test('recusa Host e Origin de fora (DNS rebinding e requisição forjada)', async () => {
+  const host = await call('GET', '/api/meta', { headers: { host: `evil.com:${port}` } });
+  assert.equal(host.status, 403);
+  const origin = await call('POST', '/api/generate', { body: {}, headers: { origin: 'https://evil.com' } });
+  assert.equal(origin.status, 403);
+  const local = await call('GET', '/api/meta', { headers: { host: `localhost:${port}`, origin: `http://localhost:${port}` } });
+  assert.equal(local.status, 200);
+});
+
+test('serve o front-end com fallback para index.html e sem sair da pasta', async () => {
+  const js = await call('GET', '/assets/app.js');
+  assert.match(js.type, /javascript/);
+  assert.equal((await call('GET', '/memorias')).text, '<html>painel</html>');
+  assert.equal((await call('GET', '/../../etc/passwd')).text, '<html>painel</html>');
+  assert.equal((await call('GET', '/%2e%2e/%2e%2e/etc/passwd')).text, '<html>painel</html>');
+
+  const empty = createApp({ home, claudeHome, staticDir: path.join(base, 'sem-build'), defaultProject: project, version: '0' });
+  const emptyPort = await empty.listen(0);
+  const res = await new Promise(resolve => http.get({ host: '127.0.0.1', port: emptyPort, path: '/', headers: { host: `127.0.0.1:${emptyPort}` } }, r => {
+    let t = ''; r.on('data', c => (t += c)); r.on('end', () => resolve({ status: r.statusCode, t }));
+  }));
+  assert.equal(res.status, 404);
+  assert.match(res.t, /build:web/);
+  await empty.close();
+});
+
+test('agentwsmmga ui sobe o servidor, valida a porta e mostra a ajuda', async () => {
+  const logs = [];
+  const original = console.log;
+  console.log = (...a) => logs.push(a.join(' '));
+  try {
+    const started = await runUi(['--port', '0', '--no-open', '--repo', project]);
+    assert.match(logs.join('\n'), /Painel do agentwsmmga rodando em http:\/\/127\.0\.0\.1:\d+/);
+    await started.close();
+    await runUi(['--help']);
+    assert.match(logs.join('\n'), /--no-open/);
+  } finally {
+    console.log = original;
+  }
+  await assert.rejects(runUi(['--port', '99999']), /--port/);
+});

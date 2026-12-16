@@ -1,0 +1,149 @@
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ALL_ENVS = exports.ENVIRONMENTS = void 0;
+exports.isEnvironment = isEnvironment;
+exports.baseDirFor = baseDirFor;
+exports.skillRootFor = skillRootFor;
+exports.generate = generate;
+const fs = __importStar(require("fs"));
+const os = __importStar(require("os"));
+const path = __importStar(require("path"));
+const personas_1 = require("./personas");
+exports.ENVIRONMENTS = {
+    'claude-code': {
+        label: 'Claude Code (CLI, app desktop e extensão do VS Code)',
+        projectDir: ['.claude', 'skills'],
+        globalDir: ['.claude', 'skills'],
+        usage: 'invoque com /agent-wsmmga-software-po (ou peça em linguagem natural; o Claude escolhe a skill pela descrição).'
+    },
+    gemini: {
+        label: 'Gemini CLI / Gemini Code Assist (VS Code)',
+        projectDir: ['.gemini', 'skills'],
+        globalDir: ['.gemini', 'skills'],
+        usage: 'liste com /skills list; o Gemini ativa a skill pela descrição (ex: "atue como agent-wsmmga-software-po").'
+    },
+    codex: {
+        label: 'Codex (app ou extensão do VS Code)',
+        projectDir: ['.agents', 'skills'],
+        globalDir: ['.agents', 'skills'],
+        usage: 'liste com /skills e invoque com $agent-wsmmga-software-po.'
+    },
+    antigravity: {
+        label: 'Antigravity',
+        projectDir: ['.agents', 'skills'],
+        globalDir: ['.gemini', 'antigravity', 'skills'],
+        usage: 'as skills seguem o formato SKILL.md e são ativadas pela descrição.'
+    }
+};
+exports.ALL_ENVS = Object.keys(exports.ENVIRONMENTS);
+function isEnvironment(value) {
+    return exports.ALL_ENVS.includes(value);
+}
+/** Pasta-base da instalação: o diretório do usuário no escopo global, ou a pasta do projeto. */
+function baseDirFor(scope, dir, home = os.homedir()) {
+    return scope === 'global' ? home : path.resolve(dir ?? process.cwd());
+}
+function skillRootFor(env, scope, baseDir) {
+    const info = exports.ENVIRONMENTS[env];
+    return path.join(baseDir, ...(scope === 'global' ? info.globalDir : info.projectDir));
+}
+/** Só apaga uma pasta de skill antiga se ela foi gerada pelo agentwsmmga (apenas um SKILL.md com o nome esperado). */
+function removeLegacySkill(root, id, removed) {
+    const dir = path.join(root, id);
+    const file = path.join(dir, 'SKILL.md');
+    try {
+        const entries = fs.readdirSync(dir);
+        if (entries.length !== 1 || entries[0] !== 'SKILL.md')
+            return;
+        if (!fs.readFileSync(file, 'utf8').startsWith(`---\nname: ${id}\n`))
+            return;
+        fs.rmSync(dir, { recursive: true });
+        removed.push(dir);
+    }
+    catch {
+        // não existe ou não é nossa: deixa como está
+    }
+}
+function removeLegacySubagent(dir, name, removed) {
+    const file = path.join(dir, `${name}.md`);
+    try {
+        if (!fs.readFileSync(file, 'utf8').startsWith(`---\nname: ${name}\n`))
+            return;
+        fs.rmSync(file);
+        removed.push(file);
+    }
+    catch {
+        // não existe
+    }
+}
+/** Gera as skills (e os subagentes do Claude Code no pack games) e remove os nomes da versão anterior. */
+function generate(options) {
+    const { envs, scope, packs } = options;
+    if (!envs.length)
+        throw new Error('Selecione pelo menos um ambiente.');
+    if (!packs.length)
+        throw new Error('Selecione pelo menos um pack.');
+    const baseDir = baseDirFor(scope, options.dir, options.home);
+    const agents = (0, personas_1.buildAgents)(options.name || 'Usuário', options.tone || 'direto', packs);
+    const removed = [];
+    const skillRoots = new Map();
+    for (const env of envs) {
+        const root = skillRootFor(env, scope, baseDir);
+        skillRoots.set(root, [...(skillRoots.get(root) ?? []), env]);
+    }
+    for (const root of skillRoots.keys()) {
+        personas_1.LEGACY_SKILL_IDS.forEach(id => removeLegacySkill(root, id, removed));
+        for (const agent of agents) {
+            const targetDir = path.join(root, agent.id);
+            fs.mkdirSync(targetDir, { recursive: true });
+            fs.writeFileSync(path.join(targetDir, 'SKILL.md'), (0, personas_1.renderSkill)(agent), 'utf8');
+        }
+    }
+    // Subagentes nativos só existem no Claude Code e só fazem sentido no pack games.
+    let subagentsDir;
+    if (envs.includes('claude-code')) {
+        const agentsDir = path.join(baseDir, '.claude', 'agents');
+        personas_1.LEGACY_SUBAGENTS.forEach(name => removeLegacySubagent(agentsDir, name, removed));
+        if (packs.includes('games')) {
+            subagentsDir = agentsDir;
+            fs.mkdirSync(subagentsDir, { recursive: true });
+            for (const sub of personas_1.SUBAGENTS) {
+                fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), (0, personas_1.renderSubagent)(sub), 'utf8');
+            }
+        }
+    }
+    return { agents, skillRoots, subagentsDir, removed };
+}

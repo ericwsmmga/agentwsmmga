@@ -3,9 +3,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { parseFrontmatter, serializeFrontmatter } from './frontmatter';
+import { Pack, toPack } from '../packs';
 import {
-  Memory, MemoryScope, MemoryStatus, MemoryType,
-  isMemoryStatus, isMemoryType, normalizeAgent, typePrefix
+  MEMORY_TYPES, Memory, MemoryScope, MemoryStatus, MemoryType, REPO_ONLY_TYPES, TYPE_LABELS,
+  defaultPackFor, isMemoryStatus, isMemoryType, normalizeAgent, typePrefix
 } from './types';
 
 export const MEMORY_DIR = path.join('.agentwsmmga', 'memory');
@@ -78,6 +79,9 @@ export function parseMemoryFile(file: string, scope: MemoryScope): Memory {
   if (!ID_PATTERN.test(id)) throw new Error(`id inválido "${id}"`);
   if (!isMemoryType(type)) throw new Error(`type inválido "${type}"`);
   if (!isMemoryStatus(status)) throw new Error(`status inválido "${status}"`);
+  const rawPack = asString(data.pack);
+  const pack = rawPack ? toPack(rawPack) : '';
+  if (pack === undefined) throw new Error(`pack inválido "${rawPack}"`);
 
   return {
     id,
@@ -85,6 +89,7 @@ export function parseMemoryFile(file: string, scope: MemoryScope): Memory {
     status,
     title: asString(data.title) || id,
     tags: asList(data.tags).map(t => t.toLowerCase()),
+    pack,
     agents: asList(data.agents).map(normalizeAgent),
     source: asString(data.source),
     created: asString(data.created),
@@ -162,6 +167,7 @@ function writeMemory(memory: Memory) {
     status: memory.status,
     title: memory.title,
     tags: memory.tags,
+    pack: memory.pack,
     agents: memory.agents,
     source: memory.source,
     created: memory.created,
@@ -179,6 +185,8 @@ export interface NewMemory {
   body: string;
   status?: MemoryStatus;
   tags?: string[];
+  /** Pack da memória. Padrão: games para game-design e tuning; vazio (compartilhada) para os demais. */
+  pack?: Pack | '';
   agents?: string[];
   source?: string;
   supersedes?: string[];
@@ -188,8 +196,8 @@ export interface NewMemory {
 export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
   if (!input.title.trim()) throw new Error('Informe um título (--title).');
   if (!input.body.trim()) throw new Error('Informe o conteúdo da memória (--body ou --body-file).');
-  if (input.type === 'repo-knowledge' && input.scope === 'global') {
-    throw new Error('Conhecimento do repositório não pode ser global.');
+  if (REPO_ONLY_TYPES.includes(input.type) && input.scope === 'global') {
+    throw new Error(`O tipo ${input.type} (${TYPE_LABELS[input.type]}) é específico do repositório e não pode ser global.`);
   }
 
   const scope = input.scope ?? 'repo';
@@ -210,6 +218,7 @@ export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
     status,
     title: input.title.trim(),
     tags: (input.tags ?? []).map(t => t.toLowerCase()),
+    pack: input.pack ?? defaultPackFor(input.type),
     agents: (input.agents ?? []).map(normalizeAgent),
     source: input.source?.trim() ?? '',
     created: date,
@@ -228,6 +237,7 @@ export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
       writeMemory({ ...old, status: 'superseded', supersededBy: id, updated: date });
     }
   }
+  if (scope === 'repo') writeIndex(repo);
   return memory;
 }
 
@@ -257,5 +267,50 @@ export function setMemoryStatus(repo: RepoInfo, id: string, status: MemoryStatus
       }
     }
   }
+  if (updated.scope === 'repo') writeIndex(repo);
   return updated;
+}
+
+export const INDEX_FILE = path.join('.agentwsmmga', 'INDEX.md');
+
+const STATUS_ORDER: MemoryStatus[] = ['approved', 'proposed'];
+
+/**
+ * Índice versionado das memórias ativas do repositório: uma linha por memória, agrupada por pack e tipo.
+ * Serve de visão geral barata (poucos tokens) antes de buscar o detalhe com `memory get`.
+ */
+export function renderIndex(repo: RepoInfo): string {
+  const active = loadMemories(repo, { includeGlobal: false }).memories
+    .filter(m => STATUS_ORDER.includes(m.status))
+    .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || b.updated.localeCompare(a.updated));
+
+  const lines = [
+    `# Memórias de ${repo.name}`,
+    '',
+    '> Gerado pelo agentwsmmga a cada `memory add` e `memory status`. Não edite à mão; detalhe com `agentwsmmga memory get <id>`.',
+    ''
+  ];
+  if (!active.length) lines.push('Nenhuma memória ativa.', '');
+
+  const packs = [...new Set(active.map(m => m.pack))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+  for (const pack of packs) {
+    lines.push(`## ${pack ? `Pack ${pack}` : 'Compartilhadas (todos os packs)'}`, '');
+    for (const type of MEMORY_TYPES) {
+      const group = active.filter(m => m.pack === pack && m.type === type);
+      if (!group.length) continue;
+      lines.push(`### ${TYPE_LABELS[type]}`);
+      for (const m of group) {
+        lines.push(`- ${m.status === 'proposed' ? '[proposta] ' : ''}${m.title} — \`${m.id}\``);
+      }
+      lines.push('');
+    }
+  }
+  return lines.join('\n');
+}
+
+export function writeIndex(repo: RepoInfo): string {
+  const file = path.join(repo.root, INDEX_FILE);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, renderIndex(repo), 'utf8');
+  return file;
 }

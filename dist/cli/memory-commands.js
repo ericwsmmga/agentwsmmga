@@ -40,6 +40,7 @@ exports.runMemory = runMemory;
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const engine_1 = require("../context/engine");
+const packs_1 = require("../packs");
 const store_1 = require("../memory/store");
 const types_1 = require("../memory/types");
 const args_1 = require("./args");
@@ -61,6 +62,17 @@ function parseStatuses(value) {
         throw new Error(`Status inválido(s): ${invalid.join(', ')}. Use: ${types_1.MEMORY_STATUSES.join(', ')}`);
     return list;
 }
+/** --pack <nome>: pack válido; --pack shared (ou compartilhada): sem pack. */
+function parsePack(value) {
+    if (value === undefined)
+        return undefined;
+    if (['shared', 'compartilhada', 'todos'].includes(value.trim().toLowerCase()))
+        return '';
+    const pack = (0, packs_1.toPack)(value);
+    if (!pack)
+        throw new Error(`Pack inválido: ${value}. Use: ${packs_1.PACKS.join(', ')} ou shared`);
+    return pack;
+}
 function printWarnings(warnings) {
     for (const w of warnings)
         console.error(`aviso: ${w}`);
@@ -72,12 +84,14 @@ Uso: agentwsmmga context --agent <persona> [opções]
 Monta um contexto reduzido e relevante para uma persona, a partir das memórias persistidas.
 
 Opções:
-  --agent <id>          Persona: po, dev, db, review, qa, commit (ou agent-wsmmga-<id>)
+  --agent <id>          Persona com o pack: software-dev, games-gd... (ou agent-wsmmga-<id>)
+                        Cada persona só recebe memórias do próprio pack e as compartilhadas.
   --goal <texto>        Objetivo da tarefa; usado para buscar memórias relacionadas
   --type <lista>        Tipos necessários: ${types_1.MEMORY_TYPES.join(', ')}
                         (padrão: os tipos que a persona costuma precisar)
   --keywords <lista>    Palavras-chave extras, separadas por vírgula
   --repo <caminho>      Repositório (padrão: pasta atual)
+  --pack <nome>         Força outro pack (${packs_1.PACKS.join(', ')})
   --include-inactive    Inclui decisões rejeitadas e substituídas
   --limit <n>           Máximo de memórias
   --format <md|json>    Formato de saída (padrão: md)
@@ -91,10 +105,12 @@ Comandos:
   add       Registra uma memória
             --type <${types_1.MEMORY_TYPES.join('|')}> --title <texto>
             --body <texto> | --body-file <arquivo>
-            [--status proposed|approved] [--tags a,b] [--agents dev,db]
-            [--source <origem>] [--supersedes <id,...>] [--global]
-  search    Busca por palavras-chave: memory search <palavras> [--type] [--status] [--include-inactive]
-  list      Lista memórias: [--type] [--status] [--include-inactive]
+            [--pack ${packs_1.PACKS.join('|')}|shared] [--status proposed|approved] [--tags a,b]
+            [--agents software-dev,games-gd] [--source <origem>] [--supersedes <id,...>] [--global]
+            Sem --pack: game-design e tuning vão para o pack games; os outros tipos ficam compartilhados.
+  search    Busca por palavras-chave: memory search <palavras> [--pack] [--type] [--status] [--include-inactive]
+  list      Lista memórias: [--pack] [--type] [--status] [--include-inactive]
+  index     Regera .agentwsmmga/INDEX.md (visão geral versionada, uma linha por memória)
   get       Mostra uma memória completa: memory get <id>
   status    Altera o status: memory status <id> <${types_1.MEMORY_STATUSES.join('|')}> [--by <id-substituto>]
 
@@ -102,7 +118,7 @@ Opções comuns:
   --repo <caminho>      Repositório (padrão: pasta atual)
   --format <md|json>    Formato de saída (padrão: md)
 
-As memórias do repositório ficam em .agentwsmmga/memory/ e as globais em ~/.agentwsmmga/memory/.
+As memórias do repositório ficam em .agentwsmmga/memory/ (versione junto com o código) e as globais em ~/.agentwsmmga/memory/.
 `);
 }
 function runContext(args) {
@@ -122,6 +138,7 @@ function runContext(args) {
         types: parseTypes(parsed.flags.type),
         keywords: (0, args_1.splitList)(parsed.flags.keywords),
         includeInactive: parsed.booleans.has('include-inactive'),
+        pack: parsePack(parsed.flags.pack),
         limit
     });
     printWarnings(ctx.warnings);
@@ -134,7 +151,7 @@ function runContext(args) {
 }
 function summaryLine(m) {
     const origin = m.source ? ` — origem: ${m.source}` : '';
-    return `- [${m.status}] ${m.title} (${types_1.TYPE_LABELS[m.type]}, ${m.scope}) \`${m.id}\`${origin}`;
+    return `- [${m.status}] ${m.title} (${types_1.TYPE_LABELS[m.type]}, ${m.pack || 'compartilhada'}, ${m.scope}) \`${m.id}\`${origin}`;
 }
 function runMemory(args) {
     const [command, ...rest] = args;
@@ -160,6 +177,7 @@ function runMemory(args) {
                 title: parsed.flags.title ?? '',
                 body,
                 tags: (0, args_1.splitList)(parsed.flags.tags),
+                pack: parsePack(parsed.flags.pack),
                 agents: (0, args_1.splitList)(parsed.flags.agents),
                 source: parsed.flags.source,
                 supersedes: (0, args_1.splitList)(parsed.flags.supersedes),
@@ -184,6 +202,7 @@ function runMemory(args) {
                 types: parseTypes(parsed.flags.type),
                 statuses: parseStatuses(parsed.flags.status),
                 includeInactive: parsed.booleans.has('include-inactive'),
+                pack: parsePack(parsed.flags.pack) || undefined,
                 requireMatch: true
             }).filter(r => r.matchedTerms.length > 0);
             const limit = Number(parsed.flags.limit ?? 20);
@@ -201,8 +220,10 @@ function runMemory(args) {
             const types = parseTypes(parsed.flags.type);
             const statuses = parseStatuses(parsed.flags.status)
                 ?? (parsed.booleans.has('include-inactive') ? undefined : ['approved', 'proposed']);
+            const pack = parsePack(parsed.flags.pack);
             const list = memories
                 .filter(m => (!types || types.includes(m.type)) && (!statuses || statuses.includes(m.status)))
+                .filter(m => pack === undefined || m.pack === pack || (pack !== '' && m.pack === ''))
                 .sort((a, b) => b.updated.localeCompare(a.updated));
             if (json)
                 return console.log(JSON.stringify(list, null, 2));
@@ -224,6 +245,7 @@ function runMemory(args) {
             console.log(`- id: ${memory.id}\n- tipo: ${types_1.TYPE_LABELS[memory.type]}\n- status: ${memory.status}\n- escopo: ${memory.scope}`);
             if (memory.source)
                 console.log(`- origem: ${memory.source}`);
+            console.log(`- pack: ${memory.pack || 'compartilhada'}`);
             if (memory.tags.length)
                 console.log(`- tags: ${memory.tags.join(', ')}`);
             if (memory.agents.length)
@@ -242,6 +264,11 @@ function runMemory(args) {
             }
             const memory = (0, store_1.setMemoryStatus)(repo, id, status, parsed.flags.by);
             console.log(`Memória ${memory.id} agora está como ${memory.status}.`);
+            return;
+        }
+        case 'index': {
+            const file = (0, store_1.writeIndex)(repo);
+            console.log(`Índice atualizado: ${file}`);
             return;
         }
         default:

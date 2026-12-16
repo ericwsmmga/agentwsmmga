@@ -1,0 +1,149 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import {
+  LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, SUBAGENTS,
+  buildAgents, renderSkill, renderSubagent
+} from './personas';
+
+export type Environment = 'antigravity' | 'codex' | 'claude-code' | 'gemini';
+export type Scope = 'project' | 'global';
+
+export interface EnvironmentInfo {
+  label: string;
+  projectDir: string[];
+  globalDir: string[];
+  usage: string;
+}
+
+export const ENVIRONMENTS: Record<Environment, EnvironmentInfo> = {
+  'claude-code': {
+    label: 'Claude Code (CLI, app desktop e extensão do VS Code)',
+    projectDir: ['.claude', 'skills'],
+    globalDir: ['.claude', 'skills'],
+    usage: 'invoque com /agent-wsmmga-software-po (ou peça em linguagem natural; o Claude escolhe a skill pela descrição).'
+  },
+  gemini: {
+    label: 'Gemini CLI / Gemini Code Assist (VS Code)',
+    projectDir: ['.gemini', 'skills'],
+    globalDir: ['.gemini', 'skills'],
+    usage: 'liste com /skills list; o Gemini ativa a skill pela descrição (ex: "atue como agent-wsmmga-software-po").'
+  },
+  codex: {
+    label: 'Codex (app ou extensão do VS Code)',
+    projectDir: ['.agents', 'skills'],
+    globalDir: ['.agents', 'skills'],
+    usage: 'liste com /skills e invoque com $agent-wsmmga-software-po.'
+  },
+  antigravity: {
+    label: 'Antigravity',
+    projectDir: ['.agents', 'skills'],
+    globalDir: ['.gemini', 'antigravity', 'skills'],
+    usage: 'as skills seguem o formato SKILL.md e são ativadas pela descrição.'
+  }
+};
+
+export const ALL_ENVS = Object.keys(ENVIRONMENTS) as Environment[];
+
+export function isEnvironment(value: string): value is Environment {
+  return (ALL_ENVS as string[]).includes(value);
+}
+
+/** Pasta-base da instalação: o diretório do usuário no escopo global, ou a pasta do projeto. */
+export function baseDirFor(scope: Scope, dir?: string, home: string = os.homedir()): string {
+  return scope === 'global' ? home : path.resolve(dir ?? process.cwd());
+}
+
+export function skillRootFor(env: Environment, scope: Scope, baseDir: string): string {
+  const info = ENVIRONMENTS[env];
+  return path.join(baseDir, ...(scope === 'global' ? info.globalDir : info.projectDir));
+}
+
+export interface GenerateOptions {
+  envs: Environment[];
+  scope: Scope;
+  packs: Pack[];
+  name: string;
+  tone: string;
+  /** Pasta do projeto (escopo project). */
+  dir?: string;
+  /** Diretório do usuário (escopo global). Padrão: os.homedir(). */
+  home?: string;
+}
+
+export interface GenerateResult {
+  agents: Persona[];
+  /** Pasta de skills → ambientes que a usam (Codex e Antigravity podem compartilhar). */
+  skillRoots: Map<string, Environment[]>;
+  subagentsDir?: string;
+  /** Skills e subagentes com nomes antigos que foram removidos. */
+  removed: string[];
+}
+
+/** Só apaga uma pasta de skill antiga se ela foi gerada pelo agentwsmmga (apenas um SKILL.md com o nome esperado). */
+function removeLegacySkill(root: string, id: string, removed: string[]) {
+  const dir = path.join(root, id);
+  const file = path.join(dir, 'SKILL.md');
+  try {
+    const entries = fs.readdirSync(dir);
+    if (entries.length !== 1 || entries[0] !== 'SKILL.md') return;
+    if (!fs.readFileSync(file, 'utf8').startsWith(`---\nname: ${id}\n`)) return;
+    fs.rmSync(dir, { recursive: true });
+    removed.push(dir);
+  } catch {
+    // não existe ou não é nossa: deixa como está
+  }
+}
+
+function removeLegacySubagent(dir: string, name: string, removed: string[]) {
+  const file = path.join(dir, `${name}.md`);
+  try {
+    if (!fs.readFileSync(file, 'utf8').startsWith(`---\nname: ${name}\n`)) return;
+    fs.rmSync(file);
+    removed.push(file);
+  } catch {
+    // não existe
+  }
+}
+
+/** Gera as skills (e os subagentes do Claude Code no pack games) e remove os nomes da versão anterior. */
+export function generate(options: GenerateOptions): GenerateResult {
+  const { envs, scope, packs } = options;
+  if (!envs.length) throw new Error('Selecione pelo menos um ambiente.');
+  if (!packs.length) throw new Error('Selecione pelo menos um pack.');
+
+  const baseDir = baseDirFor(scope, options.dir, options.home);
+  const agents = buildAgents(options.name || 'Usuário', options.tone || 'direto', packs);
+  const removed: string[] = [];
+
+  const skillRoots = new Map<string, Environment[]>();
+  for (const env of envs) {
+    const root = skillRootFor(env, scope, baseDir);
+    skillRoots.set(root, [...(skillRoots.get(root) ?? []), env]);
+  }
+
+  for (const root of skillRoots.keys()) {
+    LEGACY_SKILL_IDS.forEach(id => removeLegacySkill(root, id, removed));
+    for (const agent of agents) {
+      const targetDir = path.join(root, agent.id);
+      fs.mkdirSync(targetDir, { recursive: true });
+      fs.writeFileSync(path.join(targetDir, 'SKILL.md'), renderSkill(agent), 'utf8');
+    }
+  }
+
+  // Subagentes nativos só existem no Claude Code e só fazem sentido no pack games.
+  let subagentsDir: string | undefined;
+  if (envs.includes('claude-code')) {
+    const agentsDir = path.join(baseDir, '.claude', 'agents');
+    LEGACY_SUBAGENTS.forEach(name => removeLegacySubagent(agentsDir, name, removed));
+    if (packs.includes('games')) {
+      subagentsDir = agentsDir;
+      fs.mkdirSync(subagentsDir, { recursive: true });
+      for (const sub of SUBAGENTS) {
+        fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), renderSubagent(sub), 'utf8');
+      }
+    }
+  }
+
+  return { agents, skillRoots, subagentsDir, removed };
+}
