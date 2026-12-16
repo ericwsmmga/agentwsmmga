@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MEMORY_DIR = void 0;
+exports.INDEX_FILE = exports.MEMORY_DIR = void 0;
 exports.globalBaseDir = globalBaseDir;
 exports.globalMemoryDir = globalMemoryDir;
 exports.repoMemoryDir = repoMemoryDir;
@@ -43,11 +43,14 @@ exports.loadMemories = loadMemories;
 exports.findMemory = findMemory;
 exports.addMemory = addMemory;
 exports.setMemoryStatus = setMemoryStatus;
+exports.renderIndex = renderIndex;
+exports.writeIndex = writeIndex;
 const crypto = __importStar(require("crypto"));
 const fs = __importStar(require("fs"));
 const os = __importStar(require("os"));
 const path = __importStar(require("path"));
 const frontmatter_1 = require("./frontmatter");
+const packs_1 = require("../packs");
 const types_1 = require("./types");
 exports.MEMORY_DIR = path.join('.agentwsmmga', 'memory');
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,120}$/;
@@ -111,12 +114,17 @@ function parseMemoryFile(file, scope) {
         throw new Error(`type inválido "${type}"`);
     if (!(0, types_1.isMemoryStatus)(status))
         throw new Error(`status inválido "${status}"`);
+    const rawPack = asString(data.pack);
+    const pack = rawPack ? (0, packs_1.toPack)(rawPack) : '';
+    if (pack === undefined)
+        throw new Error(`pack inválido "${rawPack}"`);
     return {
         id,
         type,
         status,
         title: asString(data.title) || id,
         tags: asList(data.tags).map(t => t.toLowerCase()),
+        pack,
         agents: asList(data.agents).map(types_1.normalizeAgent),
         source: asString(data.source),
         created: asString(data.created),
@@ -189,6 +197,7 @@ function writeMemory(memory) {
         status: memory.status,
         title: memory.title,
         tags: memory.tags,
+        pack: memory.pack,
         agents: memory.agents,
         source: memory.source,
         created: memory.created,
@@ -224,6 +233,7 @@ function addMemory(repo, input) {
         status,
         title: input.title.trim(),
         tags: (input.tags ?? []).map(t => t.toLowerCase()),
+        pack: input.pack ?? (0, types_1.defaultPackFor)(input.type),
         agents: (input.agents ?? []).map(types_1.normalizeAgent),
         source: input.source?.trim() ?? '',
         created: date,
@@ -241,6 +251,8 @@ function addMemory(repo, input) {
             writeMemory({ ...old, status: 'superseded', supersededBy: id, updated: date });
         }
     }
+    if (scope === 'repo')
+        writeIndex(repo);
     return memory;
 }
 function setMemoryStatus(repo, id, status, supersededBy) {
@@ -269,5 +281,47 @@ function setMemoryStatus(repo, id, status, supersededBy) {
             }
         }
     }
+    if (updated.scope === 'repo')
+        writeIndex(repo);
     return updated;
+}
+exports.INDEX_FILE = path.join('.agentwsmmga', 'INDEX.md');
+const STATUS_ORDER = ['approved', 'proposed'];
+/**
+ * Índice versionado das memórias ativas do repositório: uma linha por memória, agrupada por pack e tipo.
+ * Serve de visão geral barata (poucos tokens) antes de buscar o detalhe com `memory get`.
+ */
+function renderIndex(repo) {
+    const active = loadMemories(repo, { includeGlobal: false }).memories
+        .filter(m => STATUS_ORDER.includes(m.status))
+        .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || b.updated.localeCompare(a.updated));
+    const lines = [
+        `# Memórias de ${repo.name}`,
+        '',
+        '> Gerado pelo agentwsmmga a cada `memory add` e `memory status`. Não edite à mão; detalhe com `agentwsmmga memory get <id>`.',
+        ''
+    ];
+    if (!active.length)
+        lines.push('Nenhuma memória ativa.', '');
+    const packs = [...new Set(active.map(m => m.pack))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+    for (const pack of packs) {
+        lines.push(`## ${pack ? `Pack ${pack}` : 'Compartilhadas (todos os packs)'}`, '');
+        for (const type of types_1.MEMORY_TYPES) {
+            const group = active.filter(m => m.pack === pack && m.type === type);
+            if (!group.length)
+                continue;
+            lines.push(`### ${types_1.TYPE_LABELS[type]}`);
+            for (const m of group) {
+                lines.push(`- ${m.status === 'proposed' ? '[proposta] ' : ''}${m.title} — \`${m.id}\``);
+            }
+            lines.push('');
+        }
+    }
+    return lines.join('\n');
+}
+function writeIndex(repo) {
+    const file = path.join(repo.root, exports.INDEX_FILE);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, renderIndex(repo), 'utf8');
+    return file;
 }

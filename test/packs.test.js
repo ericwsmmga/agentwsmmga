@@ -1,17 +1,20 @@
-const { test, beforeEach } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { buildAgents, parsePacks, renderSkill } = require('../dist/personas');
-const { addMemory, resolveRepo } = require('../dist/memory/store');
+const { buildAgents, parsePacks, renderSkill, packOf } = require('../dist/personas');
+const { generate } = require('../dist/generate');
+const { addMemory, loadMemories, resolveRepo, renderIndex } = require('../dist/memory/store');
+const { normalizeAgent } = require('../dist/memory/types');
 const { buildContext } = require('../dist/context/engine');
+const { profileFor } = require('../dist/context/profiles');
 
 const CLI = path.join(__dirname, '..', 'dist', 'index.js');
 const FIXTURES = path.join(__dirname, 'fixtures', 'software');
-const ids = agents => agents.map(a => a.id.replace('agent-wsmmga-', ''));
+const ids = agents => agents.map(a => a.id);
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'agentwsmmga-packs-'));
@@ -24,125 +27,221 @@ function runCli(args, home) {
   });
 }
 
-test('pack software gera as 6 personas atuais com o texto inalterado', () => {
+function newRepo() {
+  const root = tmpDir();
+  fs.mkdirSync(path.join(root, '.git'));
+  return resolveRepo(root);
+}
+
+const SOFTWARE = ['po', 'dev', 'db', 'review', 'qa', 'commit'].map(r => `agent-wsmmga-software-${r}`);
+const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit'].map(r => `agent-wsmmga-games-${r}`);
+
+/* ---------- Packs e nomes ---------- */
+
+test('pack software gera as 6 personas com o prefixo agent-wsmmga-software- e o texto da fixture', () => {
   const agents = buildAgents('Eric', 'direto', ['software']);
-  assert.deepEqual(ids(agents), ['po', 'dev', 'db', 'review', 'qa', 'commit']);
+  assert.deepEqual(ids(agents), SOFTWARE);
   for (const agent of agents) {
     const expected = fs.readFileSync(path.join(FIXTURES, `${agent.id}.md`), 'utf8');
-    assert.equal(renderSkill(agent), expected, `${agent.id} mudou de texto`);
+    assert.equal(renderSkill(agent), expected, `texto de ${agent.id} mudou`);
   }
 });
 
-test('pack game gera gd, systems, playtest e reaproveita dev, review, qa e commit', () => {
-  const agents = buildAgents('Eric', 'direto', ['game']);
-  assert.deepEqual(ids(agents), ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit']);
+test('pack games é um time completo com o prefixo agent-wsmmga-games-', () => {
+  assert.deepEqual(ids(buildAgents('Eric', 'direto', ['games'])), GAMES);
 });
 
-test('dev do pack game recebe o parágrafo de implementação de jogo', () => {
-  const softwareDev = buildAgents('Eric', 'direto', ['software']).find(a => a.id === 'agent-wsmmga-dev');
-  const gameDev = buildAgents('Eric', 'direto', ['game']).find(a => a.id === 'agent-wsmmga-dev');
-  assert.ok(gameDev.content.length > softwareDev.content.length);
-  assert.match(gameDev.content, /contrato de feature/i);
-  assert.match(gameDev.content, /engine/i);
-  assert.doesNotMatch(softwareDev.content, /contrato de feature/i);
+test('os dois packs juntos geram 13 personas separadas, sem nomes repetidos', () => {
+  const all = ids(buildAgents('Eric', 'direto', ['software', 'games']));
+  assert.equal(all.length, 13);
+  assert.equal(new Set(all).size, 13);
+  assert.deepEqual(all, [...SOFTWARE, ...GAMES]);
 });
 
-test('os dois packs juntos não duplicam personas', () => {
-  const list = ids(buildAgents('Eric', 'direto', ['software', 'game']));
-  assert.equal(new Set(list).size, list.length);
-  assert.deepEqual([...list].sort(), ['commit', 'db', 'dev', 'gd', 'playtest', 'po', 'qa', 'review', 'systems']);
+test('cada persona só cita personas e comandos do próprio pack', () => {
+  for (const [pack, other] of [['software', 'games'], ['games', 'software']]) {
+    for (const agent of buildAgents('Eric', 'direto', [pack])) {
+      const text = renderSkill(agent);
+      assert.doesNotMatch(text, new RegExp(`agent-wsmmga-${other}-`), `${agent.id} cita o pack ${other}`);
+      assert.doesNotMatch(text, /agent-wsmmga-(po|dev|db|review|qa|commit|gd|systems|playtest)\b/, `${agent.id} cita um id antigo`);
+      assert.match(text, new RegExp(`--agent ${agent.id.replace('agent-wsmmga-', '')} `));
+      assert.match(text, new RegExp(`memory add --pack ${pack} `));
+    }
+  }
 });
 
-test('parsePacks valida os valores e usa software como padrão', () => {
+test('dev de jogos implementa a partir do contrato de feature e roda o jogo antes de concluir', () => {
+  const dev = buildAgents('Eric', 'direto', ['games']).find(a => a.id === 'agent-wsmmga-games-dev');
+  assert.match(dev.content, /contrato de feature/);
+  assert.match(dev.content, /engine/);
+  assert.match(dev.content, /rodar o jogo/);
+  const softwareDev = buildAgents('Eric', 'direto', ['software']).find(a => a.id === 'agent-wsmmga-software-dev');
+  assert.doesNotMatch(softwareDev.content, /contrato de feature/);
+});
+
+test('skills gd e playtest orientam o uso dos subagentes wsmmga-games-*', () => {
+  const agents = buildAgents('Eric', 'direto', ['games']);
+  for (const id of ['agent-wsmmga-games-gd', 'agent-wsmmga-games-playtest']) {
+    const content = agents.find(a => a.id === id).content;
+    assert.match(content, /wsmmga-games-/);
+    assert.match(content, /outros ambientes/i);
+  }
+});
+
+test('as diretivas de memória pedem registro de decisões durante a conversa e versionamento', () => {
+  const content = buildAgents('Eric', 'direto', ['software'])[0].content;
+  assert.match(content, /Registre durante a conversa/);
+  assert.match(content, /INDEX\.md/);
+  assert.match(content, /versionadas com o código/);
+  assert.match(content, /Nunca aprove sozinho/);
+});
+
+test('parsePacks valida, aceita o alias game e usa software como padrão', () => {
   assert.deepEqual(parsePacks(undefined), ['software']);
-  assert.deepEqual(parsePacks('game, software'), ['game', 'software']);
+  assert.deepEqual(parsePacks('games, software, games'), ['games', 'software']);
+  assert.deepEqual(parsePacks('game'), ['games']);
   assert.throws(() => parsePacks('rpg'), /Pack\(s\) inválido\(s\): rpg/);
+  assert.throws(() => parsePacks(' , '), /\(vazio\)/);
 });
+
+test('packOf reconhece nomes novos, antigos e de subagentes', () => {
+  assert.equal(packOf('agent-wsmmga-games-dev'), 'games');
+  assert.equal(packOf('wsmmga-games-researcher'), 'games');
+  assert.equal(packOf('software-po'), 'software');
+  assert.equal(packOf('agent-wsmmga-gd'), 'games');
+  assert.equal(packOf('agent-wsmmga-dev'), 'software');
+  assert.equal(packOf('outra-coisa'), undefined);
+});
+
+/* ---------- CLI e geração ---------- */
 
 test('--pack inválido na CLI gera erro claro', () => {
-  const result = runCli(['--env', 'claude-code', '--pack', 'rpg', '--name', 'Eric', '--tone', 'direto', '--dir', tmpDir()]);
+  const result = runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--pack', 'rpg', '--dir', tmpDir()]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Pack\(s\) inválido\(s\): rpg\. Use: software, game/);
+  assert.match(result.stderr, /Pack\(s\) inválido\(s\): rpg\. Use: software, games/);
 });
 
-test('subagentes .claude/agents só são gerados com claude-code + game', () => {
-  const gameClaude = tmpDir();
-  assert.equal(runCli(['--env', 'claude-code', '--pack', 'game', '--name', 'Eric', '--tone', 'direto', '--dir', gameClaude]).status, 0);
-  const agentsDir = path.join(gameClaude, '.claude', 'agents');
-  assert.deepEqual(fs.readdirSync(agentsDir).sort(), [
-    'wsmmga-design-critic.md', 'wsmmga-game-researcher.md', 'wsmmga-playtest-critic.md'
-  ]);
-  const researcher = fs.readFileSync(path.join(agentsDir, 'wsmmga-game-researcher.md'), 'utf8');
-  assert.match(researcher, /^---\nname: wsmmga-game-researcher\n/);
-  assert.match(researcher, /\ntools: Read, Grep, Glob, WebSearch, WebFetch\n/);
-  assert.match(researcher, /\nmodel: haiku\n/);
-  const critic = fs.readFileSync(path.join(agentsDir, 'wsmmga-design-critic.md'), 'utf8');
-  assert.match(critic, /\ntools: Read, Grep, Glob\n/);
-  assert.match(critic, /\nmodel: sonnet\n/);
-  assert.ok(fs.existsSync(path.join(gameClaude, '.claude', 'skills', 'agent-wsmmga-gd', 'SKILL.md')));
-
-  const softwareClaude = tmpDir();
-  runCli(['--env', 'claude-code', '--pack', 'software', '--name', 'Eric', '--tone', 'direto', '--dir', softwareClaude]);
-  assert.ok(!fs.existsSync(path.join(softwareClaude, '.claude', 'agents')));
-
-  const gameGemini = tmpDir();
-  runCli(['--env', 'gemini', '--pack', 'game', '--name', 'Eric', '--tone', 'direto', '--dir', gameGemini]);
-  assert.ok(!fs.existsSync(path.join(gameGemini, '.claude', 'agents')));
-  assert.ok(fs.existsSync(path.join(gameGemini, '.gemini', 'skills', 'agent-wsmmga-gd', 'SKILL.md')));
-});
-
-test('skills gd e playtest orientam o uso dos subagentes', () => {
-  const agents = buildAgents('Eric', 'direto', ['game']);
-  for (const id of ['agent-wsmmga-gd', 'agent-wsmmga-playtest']) {
-    const content = agents.find(a => a.id === id).content;
-    assert.match(content, /wsmmga-/, `${id} deve citar os subagentes`);
-    assert.match(content, /outros ambientes/i, `${id} deve ter o caminho para ambientes sem subagentes`);
-  }
-});
-
-test('sem --pack a CLI continua gerando só o pack software', () => {
+test('sem --pack a CLI gera só o pack software', () => {
   const dir = tmpDir();
-  runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--dir', dir]);
-  const skills = fs.readdirSync(path.join(dir, '.claude', 'skills')).sort();
-  assert.deepEqual(skills, ['agent-wsmmga-commit', 'agent-wsmmga-db', 'agent-wsmmga-dev', 'agent-wsmmga-po', 'agent-wsmmga-qa', 'agent-wsmmga-review']);
+  const result = runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--dir', dir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(dir, '.claude', 'skills')).sort(), [...SOFTWARE].sort());
+  assert.match(result.stdout, /software: agent-wsmmga-software-po/);
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'agents')), false);
 });
 
-let repo;
-beforeEach(() => {
-  const base = tmpDir();
-  fs.mkdirSync(path.join(base, 'repo', '.git'), { recursive: true });
-  process.env.AGENTWSMMGA_HOME = path.join(base, 'home');
-  repo = resolveRepo(path.join(base, 'repo'));
+test('subagentes wsmmga-games-* só são gerados com claude-code + games', () => {
+  const both = tmpDir();
+  const result = runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', both]);
+  assert.equal(result.status, 0, result.stderr);
+  const agentsDir = path.join(both, '.claude', 'agents');
+  assert.deepEqual(fs.readdirSync(agentsDir).sort(), [
+    'wsmmga-games-design-critic.md', 'wsmmga-games-playtest-critic.md', 'wsmmga-games-researcher.md'
+  ]);
+  const researcher = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-researcher.md'), 'utf8');
+  assert.match(researcher, /^---\nname: wsmmga-games-researcher\n/);
+  assert.match(researcher, /tools: Read, Grep, Glob, WebSearch, WebFetch\nmodel: haiku/);
+  assert.match(fs.readFileSync(path.join(agentsDir, 'wsmmga-games-design-critic.md'), 'utf8'), /tools: Read, Grep, Glob\nmodel: sonnet/);
+
+  const gemini = tmpDir();
+  runCli(['--env', 'gemini', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', gemini]);
+  assert.equal(fs.existsSync(path.join(gemini, '.claude', 'agents')), false);
+  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 7);
 });
 
-test('addMemory aceita game-design e tuning com os prefixos gd e tun', () => {
-  const gd = addMemory(repo, { type: 'game-design', title: 'Pilar: exploração', body: 'Explorar é recompensado.' });
-  const tun = addMemory(repo, { type: 'tuning', title: 'Custo da espada', body: '120 de ouro.' });
+test('gerar de novo remove só as skills e subagentes com os nomes antigos gerados pelo agentwsmmga', () => {
+  const dir = tmpDir();
+  const skills = path.join(dir, '.claude', 'skills');
+  const agents = path.join(dir, '.claude', 'agents');
+  const legacy = id => { fs.mkdirSync(path.join(skills, id), { recursive: true }); fs.writeFileSync(path.join(skills, id, 'SKILL.md'), `---\nname: ${id}\n---\n`); };
+  legacy('agent-wsmmga-dev');
+  legacy('agent-wsmmga-gd');
+  // Pasta com o nome antigo mas com arquivo extra do usuário: não é apagada.
+  legacy('agent-wsmmga-qa');
+  fs.writeFileSync(path.join(skills, 'agent-wsmmga-qa', 'notas.md'), 'meu arquivo');
+  fs.mkdirSync(agents, { recursive: true });
+  fs.writeFileSync(path.join(agents, 'wsmmga-design-critic.md'), '---\nname: wsmmga-design-critic\n---\n');
+  fs.writeFileSync(path.join(agents, 'meu-agente.md'), '---\nname: meu-agente\n---\n');
+
+  const result = generate({ envs: ['claude-code'], scope: 'project', packs: ['games'], name: 'Eric', tone: 'direto', dir });
+  assert.equal(result.removed.length, 3);
+  assert.equal(fs.existsSync(path.join(skills, 'agent-wsmmga-dev')), false);
+  assert.equal(fs.existsSync(path.join(skills, 'agent-wsmmga-gd')), false);
+  assert.equal(fs.existsSync(path.join(skills, 'agent-wsmmga-qa', 'notas.md')), true);
+  assert.equal(fs.existsSync(path.join(agents, 'wsmmga-design-critic.md')), false);
+  assert.equal(fs.existsSync(path.join(agents, 'meu-agente.md')), true);
+  assert.equal(fs.existsSync(path.join(skills, 'agent-wsmmga-games-gd', 'SKILL.md')), true);
+});
+
+test('generate no escopo global usa o home informado e valida as entradas', () => {
+  const home = tmpDir();
+  const result = generate({ envs: ['codex', 'antigravity'], scope: 'global', packs: ['software'], name: '', tone: '', home });
+  assert.deepEqual([...result.skillRoots.keys()].sort(), [path.join(home, '.agents', 'skills'), path.join(home, '.gemini', 'antigravity', 'skills')].sort());
+  assert.match(fs.readFileSync(path.join(home, '.agents', 'skills', 'agent-wsmmga-software-po', 'SKILL.md'), 'utf8'), /Nome: Usuário/);
+  assert.throws(() => generate({ envs: [], scope: 'global', packs: ['software'], name: '', tone: '', home }), /ambiente/);
+  assert.throws(() => generate({ envs: ['codex'], scope: 'global', packs: [], name: '', tone: '', home }), /pack/);
+});
+
+/* ---------- Memória e contexto por pack ---------- */
+
+test('ids antigos de persona continuam aceitos e viram o id com pack', () => {
+  assert.equal(normalizeAgent('dev'), 'software-dev');
+  assert.equal(normalizeAgent('agent-wsmmga-gd'), 'games-gd');
+  assert.equal(normalizeAgent('agent-wsmmga-games-qa'), 'games-qa');
+  assert.equal(profileFor('systems').id, 'games-systems');
+  assert.equal(profileFor('desconhecido').pack, '');
+});
+
+test('game-design e tuning nascem no pack games; outros tipos ficam compartilhados', () => {
+  const repo = newRepo();
+  const gd = addMemory(repo, { type: 'game-design', title: 'Pilar', body: 'Exploração.' });
+  const tun = addMemory(repo, { type: 'tuning', title: 'Custo', body: '120.' });
+  const dec = addMemory(repo, { type: 'decision', title: 'Stack', body: 'TypeScript.' });
+  const forced = addMemory(repo, { type: 'decision', title: 'Engine Godot', body: 'Godot 4.', pack: 'games' });
   assert.match(gd.id, /^gd-/);
   assert.match(tun.id, /^tun-/);
+  const byId = Object.fromEntries(loadMemories(repo).memories.map(m => [m.id, m.pack]));
+  assert.deepEqual([byId[gd.id], byId[tun.id], byId[dec.id], byId[forced.id]], ['games', 'games', '', 'games']);
+  assert.throws(() => addMemory(repo, { type: 'tuning', title: 'x', body: 'y', scope: 'global' }), /global/);
 });
 
-test('tuning não pode ser global', () => {
-  assert.throws(
-    () => addMemory(repo, { type: 'tuning', scope: 'global', title: 'Curva de XP', body: 'xp = 100 * n^1.5' }),
-    /global/
-  );
+test('o contexto de cada persona só traz memórias do próprio pack e as compartilhadas', () => {
+  const repo = newRepo();
+  addMemory(repo, { type: 'decision', status: 'approved', title: 'Engine Godot 4', body: 'O jogo usa Godot 4 com GDScript.', tags: ['engine'], pack: 'games' });
+  addMemory(repo, { type: 'decision', status: 'approved', title: 'API em NestJS', body: 'O backend usa NestJS.', tags: ['api'], pack: 'software' });
+  addMemory(repo, { type: 'decision', status: 'approved', title: 'Commits em português', body: 'Mensagens em português.', tags: ['padrao'] });
+  addMemory(repo, { type: 'tuning', status: 'approved', title: 'Curva de XP', body: 'xp = 100 * n^1.5', tags: ['curva'] });
+  addMemory(repo, { type: 'business-rule', status: 'approved', title: 'Reembolso em 7 dias', body: 'Regra de reembolso.', tags: ['regra'] });
+
+  const titles = agent => buildContext({ agent, repo, goal: '' }).items.map(i => i.title).sort();
+
+  assert.deepEqual(titles('games-dev'), ['Commits em português', 'Engine Godot 4']);
+  assert.deepEqual(titles('software-dev'), ['API em NestJS', 'Commits em português', 'Reembolso em 7 dias']);
+  assert.deepEqual(titles('games-systems'), ['Commits em português', 'Curva de XP', 'Engine Godot 4']);
+  assert.ok(!titles('games-qa').includes('Curva de XP'), 'qa de jogos não recebe tuning');
+  // Id antigo continua funcionando e cai no pack software.
+  assert.deepEqual(titles('dev'), titles('software-dev'));
+  // --pack sobrescreve o pack do perfil.
+  assert.ok(buildContext({ agent: 'software-dev', repo, goal: '', pack: 'games' }).items.some(i => i.title === 'Engine Godot 4'));
 });
 
-test('contexto de systems traz tuning e não traz business-rule; dev não traz tuning', () => {
-  const tun = addMemory(repo, { type: 'tuning', status: 'approved', title: 'Curva de economia de ouro', body: 'Ganho de ouro por fase.', tags: ['economia'] });
-  const rule = addMemory(repo, { type: 'business-rule', status: 'approved', title: 'Economia de assinatura', body: 'Regra de cobrança da economia.', tags: ['economia'] });
-  const gd = addMemory(repo, { type: 'game-design', status: 'approved', title: 'Economia guiada pelos pilares', body: 'Economia apoia a exploração.', tags: ['economia'] });
+test('INDEX.md versionado é atualizado a cada memória, agrupado por pack e tipo', () => {
+  const repo = newRepo();
+  addMemory(repo, { type: 'decision', title: 'Stack', body: 'TypeScript.' });
+  const gd = addMemory(repo, { type: 'game-design', status: 'approved', title: 'Pilar exploração', body: 'Explorar.' });
+  const index = fs.readFileSync(path.join(repo.root, '.agentwsmmga', 'INDEX.md'), 'utf8');
+  assert.equal(index, renderIndex(repo));
+  assert.match(index, /## Compartilhadas \(todos os packs\)[\s\S]*\[proposta\] Stack/);
+  assert.match(index, new RegExp(`## Pack games[\\s\\S]*### Design do jogo\\n- Pilar exploração — \`${gd.id}\``));
+  assert.ok(index.indexOf('Compartilhadas') < index.indexOf('Pack games'));
+});
 
-  const systems = buildContext({ agent: 'systems', repo, goal: 'balancear economia de ouro' }).items.map(i => i.id);
-  assert.ok(systems.includes(tun.id));
-  assert.ok(systems.includes(gd.id));
-  assert.ok(!systems.includes(rule.id));
-
-  const dev = buildContext({ agent: 'dev', repo, goal: 'implementar economia de ouro' }).items.map(i => i.id);
-  assert.ok(!dev.includes(tun.id));
-  assert.ok(dev.includes(gd.id), 'dev recebe game-design');
-
-  const qa = buildContext({ agent: 'qa', repo, goal: 'testar economia' }).items.map(i => i.id);
-  assert.ok(qa.includes(gd.id) && !qa.includes(tun.id));
+test('memória com pack inválido no arquivo é ignorada com aviso', () => {
+  const repo = newRepo();
+  const dir = path.join(repo.root, '.agentwsmmga', 'memory');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'dec-x.md'), '---\nid: dec-x\ntype: decision\npack: viagens\n---\ncorpo');
+  const { memories, warnings } = loadMemories(repo, { includeGlobal: false });
+  assert.equal(memories.length, 0);
+  assert.match(warnings[0], /pack inválido "viagens"/);
 });

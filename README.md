@@ -20,14 +20,16 @@ O ambiente de desenvolvimento não precisa ser chato! Nossos agentes são progra
 
 Cada agente possui não apenas uma função técnica, mas também um "personagem" que dita seu tom e personalidade nas conversas. Embora tragam uma pitada de cultura pop para deixar o ambiente leve, eles são **diretos e focados**, sem enrolação ou jogar conversa fora.
 
-O gerador cria as skills dos packs escolhidos: **software** (6 personas, padrão) e/ou **game** (7 personas: Game Designer, Sistemas, Playtest + Dev, Review, QA e Commit; veja [Pack Game Development](#-pack-game-development)). Com os dois packs são 9 skills, sem duplicar as compartilhadas. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar as skills e invoque uma persona com `$agent-wsmmga-po`, `$agent-wsmmga-dev`, `$agent-wsmmga-db`, `$agent-wsmmga-review`, `$agent-wsmmga-qa` ou `$agent-wsmmga-commit`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
+O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (6 personas, padrão) e **games** (7 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 13 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
 
-*   **`agent-wsmmga-po` (Product Owner - Professor Xavier):** Extrai requisitos de negócio, cria histórias de usuário e estabelece critérios de aceite.
-*   **`agent-wsmmga-dev` (Dev Senior - Neo):** Implementa requisitos com clareza arquitetural, segurança e foco em testes.
-*   **`agent-wsmmga-db` (Especialista BD - A Oráculo):** Modela dados, consultas e decisões de persistência.
-*   **`agent-wsmmga-review` (Revisor de Código - Gandalf):** Revisa alterações contra os requisitos, segurança e padrões do projeto.
-*   **`agent-wsmmga-qa` (Qualidade - Exterminador T-800):** Planeja validações para fluxos principais, alternativos e cenários de borda.
-*   **`agent-wsmmga-commit` (Especialista de Versionamento - Dr. Emmett Brown):** Organiza branches e commits de acordo com os padrões definidos pelo projeto.
+Pack **software**:
+
+*   **`agent-wsmmga-software-po` (Product Owner - Professor Xavier):** Extrai requisitos de negócio, cria histórias de usuário e estabelece critérios de aceite.
+*   **`agent-wsmmga-software-dev` (Dev Senior - Neo):** Implementa requisitos com clareza arquitetural, segurança e foco em testes.
+*   **`agent-wsmmga-software-db` (Especialista BD - A Oráculo):** Modela dados, consultas e decisões de persistência.
+*   **`agent-wsmmga-software-review` (Revisor de Código - Gandalf):** Revisa alterações contra os requisitos, segurança e padrões do projeto.
+*   **`agent-wsmmga-software-qa` (Qualidade - Exterminador T-800):** Planeja validações para fluxos principais, alternativos e cenários de borda.
+*   **`agent-wsmmga-software-commit` (Especialista de Versionamento - Dr. Emmett Brown):** Organiza branches e commits de acordo com os padrões definidos pelo projeto.
 
 *(Estes nomes são sugestões e a dinâmica pode ser adaptada conforme a cultura do seu time!)*
 
@@ -90,7 +92,7 @@ Vá para a pasta raiz de qualquer projeto que você queira implementar a governa
 agentwsmmga
 ```
 
-A CLI perguntará quais ambientes você usa, se as skills serão instaladas no projeto ou globalmente (no seu diretório de usuário, valendo para todos os projetos), quais packs de personas quer (software e/ou game), seu nome e o tom de voz desejado. Em seguida, criará as skills no diretório compatível com cada ambiente selecionado. Para usar o Codex, selecione **Codex (app ou extensão do VS Code)**; no Codex, liste com `/skills` e invoque uma skill usando `$agent-wsmmga-po` (ou o nome de outra persona).
+A CLI perguntará quais ambientes você usa, se as skills serão instaladas no projeto ou globalmente (no seu diretório de usuário, valendo para todos os projetos), quais packs de personas quer (software e/ou games), seu nome e o tom de voz desejado. Em seguida, criará as skills no diretório compatível com cada ambiente selecionado. Para usar o Codex, selecione **Codex (app ou extensão do VS Code)**; no Codex, liste com `/skills` e invoque uma skill usando `$agent-wsmmga-software-po` (ou o nome de outra persona).
 
 As pastas `.claude/skills`, `.gemini/skills` e/ou `.agents/skills` serão geradas na raiz do projeto (ou em `~/` no modo global), conforme os ambientes selecionados.
 
@@ -99,23 +101,45 @@ Também é possível rodar sem perguntas, útil em scripts:
 ```bash
 agentwsmmga --env claude-code,gemini --scope project --name "Seu Nome" --tone direto
 
-# pack de game (ou --pack software,game para os dois)
-agentwsmmga --env claude-code --pack game --name "Seu Nome" --tone direto
+# pack games (ou --pack software,games para os dois)
+agentwsmmga --env claude-code --pack games --name "Seu Nome" --tone direto
 ```
+
+Ao gerar de novo, a CLI remove as skills com os nomes antigos (sem o pack, ex.: `agent-wsmmga-dev`), mas só as que ela mesma criou.
 
 ### 3. Memória e Contexto dos Agentes
 
-As personas guardam decisões arquiteturais, regras de negócio, preferências e conhecimento do repositório em `.agentwsmmga/memory/` (no projeto) e `~/.agentwsmmga/memory/` (preferências globais). No início de uma tarefa, cada persona pede só o contexto da sua responsabilidade, sem carregar o histórico das sessões anteriores:
+As decisões importantes do projeto (arquitetura, stack ou engine, critérios, regras de negócio, padrões, pilares de design) ficam salvas **dentro do projeto**, em `.agentwsmmga/memory/`, um arquivo Markdown por decisão, e são **versionadas no git junto com o código**. Preferências pessoais podem ir para `~/.agentwsmmga/memory/` (`--global`).
+
+- **Registradas durante a conversa:** as skills orientam a persona a registrar cada decisão estrutural na hora em que o usuário a toma, como `proposed`. No fim da tarefa, ela lista as propostas e pergunta quais aprovar. Nada é aprovado sem você.
+- **Separadas por pack:** cada memória tem um `pack` (`software`, `games` ou compartilhada). A persona de um pack só recebe as memórias dele e as compartilhadas.
+- **Baratas de consultar:** `.agentwsmmga/INDEX.md` traz uma linha por memória ativa, agrupada por pack e tipo. No início da tarefa, a persona pede só o contexto da sua responsabilidade, com limite de itens e de caracteres:
 
 ```bash
-agentwsmmga context --agent db --goal "criar tabela de cancelamento de pedidos"
-agentwsmmga memory search cancelamento
-agentwsmmga memory add --type decision --title "Usar PostgreSQL" --body "..." --source "docs/adr/001.md"
+agentwsmmga context --agent software-db --goal "criar tabela de cancelamento de pedidos"
+agentwsmmga memory search cancelamento --pack software
+agentwsmmga memory add --pack software --type decision --title "Usar PostgreSQL" --body "..." --source "conversa 2026-12-16: banco"
+agentwsmmga memory index    # regera o INDEX.md
 ```
 
 Decisões aprovadas têm prioridade; rejeitadas e substituídas só aparecem com `--include-inactive`; todo item traz a origem. Veja o guia completo em [docs/context-retrieval.md](docs/context-retrieval.md).
 
-### 4. Fluxo de Trabalho (Orquestrando a Equipe)
+### 4. Painel local
+
+```bash
+agentwsmmga ui            # abre http://127.0.0.1:4545
+```
+
+Um painel em React, leve e só local, para acompanhar os agentes da sua máquina:
+
+- **Atividade:** quais skills e subagentes do agentwsmmga foram chamados, quando e em qual projeto, e quais sessões estão rodando agora. Os dados vêm dos logs locais do Claude Code e são só lidos.
+- **Agentes instalados:** skills e subagentes por pack, ambiente e escopo (global ou projeto), com aviso de nomes antigos.
+- **Memórias:** busca e filtros por pack e status, com botões para aprovar ou rejeitar as propostas.
+- **Gerar packs:** gera ou reinstala packs no global ou num projeto, sem terminal.
+
+O servidor escuta só em `127.0.0.1` e recusa requisições de outros sites. Detalhes em [docs/painel.md](docs/painel.md).
+
+### 5. Fluxo de Trabalho (Orquestrando a Equipe)
 
 O segredo do sucesso do ecossistema é o fluxo de trabalho imutável. Para o time gerar o melhor resultado possível, orquestre a chamada desses agentes na ordem certa:
 
@@ -131,30 +155,35 @@ O segredo do sucesso do ecossistema é o fluxo de trabalho imutável. Para o tim
 5. **Certificação (QA - T-800):** O código teoricamente está perfeito? O QA vai tentar quebrar de todas as formas possíveis e garantir que a cobertura de testes é real.
 6. **Entrega (Commit - Doc Brown):** Tudo passou? Chame o Especialista de Versionamento. Ele vai gerar as mensagens de commit semânticas (`feat:`, `fix:`, `chore:`), organizar a branch no padrão e registrar a mudança na linha do tempo imutável.
 
-## 🎮 Pack Game Development
+## 🎮 Pack Games
 
-Para projetos de jogo, use `--pack game` (ou marque **Game Development** no assistente). O foco é ser assertivo, não perder contexto entre sessões, salvar decisões de design reutilizáveis e gastar o mínimo de tokens.
+Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). É um time completo, separado do pack software, com foco em ser assertivo, não perder contexto entre sessões, salvar decisões de design reutilizáveis e gastar o mínimo de tokens.
 
 | Skill | Papel |
 | --- | --- |
-| `agent-wsmmga-gd` | **Game Designer:** pilares, fantasia do jogador, core loop, especificação de sistemas e contrato de feature. |
-| `agent-wsmmga-systems` | **Sistemas e Economia:** balanceamento com simulação em script. |
-| `agent-wsmmga-playtest` | **Playtest e Game Feel:** scorecard de 7 dimensões e síntese de playtest. |
-| `agent-wsmmga-dev`, `-review`, `-qa`, `-commit` | Reaproveitados do pack software. No pack game, o Dev implementa a partir do contrato de feature, respeita a engine registrada em memória e só conclui mudança visível depois de rodar o jogo. |
+| `agent-wsmmga-games-gd` | **Game Designer:** conceito, pilares, core loop, especificação de sistemas e contrato de feature. |
+| `agent-wsmmga-games-systems` | **Sistemas, Economia e Balanceamento:** tabelas e simulação em script. |
+| `agent-wsmmga-games-playtest` | **Playtest e Game Feel:** scorecard de 7 dimensões e síntese de playtest. |
+| `agent-wsmmga-games-dev` | **Dev de Jogos:** implementa a partir do contrato de feature, na engine registrada em memória, e só conclui mudança visível depois de rodar o jogo. |
+| `agent-wsmmga-games-review` | **Review:** contrato de feature, custo por frame, números fixos no código. |
+| `agent-wsmmga-games-qa` | **QA:** critérios de aceite, casos de borda e exploits. |
+| `agent-wsmmga-games-commit` | **Commit:** sem builds nem caches; inclui `design/` e `.agentwsmmga/`. |
 
 **Fluxo:** GD → Dev → Playtest → Systems → Review/QA → Commit.
 
-**Memória de design:** dois tipos novos, `game-design` (pilares, core loop, mecânicas aprovadas) e `tuning` (números, curvas, custos; só no repositório). Cada persona recebe só o que precisa: o Systems recebe tuning, o Dev e o QA não.
+**Memória de design:** `game-design` (pilares, core loop, mecânicas aprovadas) e `tuning` (números, curvas, custos; só no repositório) já nascem no pack games. O Systems recebe tuning; o Dev e o QA de jogos não.
 
 ```bash
-agentwsmmga context --agent gd --goal "sistema de crafting"
+agentwsmmga context --agent games-gd --goal "sistema de crafting"
 agentwsmmga memory add --type game-design --title "Pilar: exploração recompensada" --body "..." --source "design/pillars.md"
-agentwsmmga memory add --type tuning --title "Curva de XP" --body "xp(n) = 100 * n^1.5" --source "sim/xp.py"
+agentwsmmga memory add --pack games --type decision --title "Engine Godot 4" --body "..." --source "conversa 2026-12-16: engine"
 ```
 
-**Subagentes no Claude Code:** com claude-code + game, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-game-researcher` (haiku), `wsmmga-design-critic` e `wsmmga-playtest-critic` (sonnet), com ferramentas restritas. O GD e o Playtest delegam pesquisa e crítica a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
+**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` (haiku), `wsmmga-games-design-critic` e `wsmmga-games-playtest-critic` (sonnet), com ferramentas restritas. O GD e o Playtest delegam pesquisa e crítica a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
 
 Guia completo: [docs/game-pack.md](docs/game-pack.md).
+
+**Um pack novo** (ex.: viagens) segue o mesmo molde: o id em `src/packs.ts`, as personas em `src/personas/<pack>.ts` e os perfis de contexto em `src/context/profiles.ts`.
 
 ## 🤝 O Papel do Desenvolvedor (Você)
 

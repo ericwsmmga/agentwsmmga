@@ -1,53 +1,14 @@
 #!/usr/bin/env node
-import * as fs from 'fs';
 import * as os from 'os';
-import * as path from 'path';
 
 // @ts-ignore - enquirer não publica tipos compatíveis com os imports nomeados
 import { MultiSelect, Select, Input } from 'enquirer';
 import { runContext, runMemory } from './cli/memory-commands';
-import { PACKS, PACK_LABELS, Pack, SUBAGENTS, buildAgents, parsePacks, renderSkill, renderSubagent } from './personas';
+import { ALL_ENVS, ENVIRONMENTS, Environment, Scope, generate, isEnvironment } from './generate';
+import { PACKS, PACK_LABELS, Pack, SUBAGENTS, parsePacks } from './personas';
+import { runUi } from './server/command';
 
 export { buildAgents, parsePacks } from './personas';
-
-type Environment = 'antigravity' | 'codex' | 'claude-code' | 'gemini';
-type Scope = 'project' | 'global';
-
-interface EnvironmentInfo {
-  label: string;
-  projectDir: string[];
-  globalDir: string[];
-  usage: string;
-}
-
-const ENVIRONMENTS: Record<Environment, EnvironmentInfo> = {
-  'claude-code': {
-    label: 'Claude Code (CLI, app desktop e extensão do VS Code)',
-    projectDir: ['.claude', 'skills'],
-    globalDir: ['.claude', 'skills'],
-    usage: 'invoque com /agent-wsmmga-po (ou peça em linguagem natural; o Claude escolhe a skill pela descrição).'
-  },
-  gemini: {
-    label: 'Gemini CLI / Gemini Code Assist (VS Code)',
-    projectDir: ['.gemini', 'skills'],
-    globalDir: ['.gemini', 'skills'],
-    usage: 'liste com /skills list; o Gemini ativa a skill pela descrição (ex: "atue como agent-wsmmga-po").'
-  },
-  codex: {
-    label: 'Codex (app ou extensão do VS Code)',
-    projectDir: ['.agents', 'skills'],
-    globalDir: ['.agents', 'skills'],
-    usage: 'liste com /skills e invoque com $agent-wsmmga-po.'
-  },
-  antigravity: {
-    label: 'Antigravity',
-    projectDir: ['.agents', 'skills'],
-    globalDir: ['.gemini', 'antigravity', 'skills'],
-    usage: 'as skills seguem o formato SKILL.md e são ativadas pela descrição.'
-  }
-};
-
-const ALL_ENVS = Object.keys(ENVIRONMENTS) as Environment[];
 
 interface CliOptions {
   envs?: Environment[];
@@ -70,12 +31,13 @@ function printHelp() {
   console.log('  --tone <tom>           Tom de voz dos agentes');
   console.log('  --dir <caminho>        Pasta do projeto (padrão: pasta atual)\n');
   console.log('Packs:');
-  console.log('  software   po, dev, db, review, qa, commit');
-  console.log('  game       gd, systems, playtest + dev, review, qa, commit');
-  console.log('             (no Claude Code, também gera os subagentes wsmmga-* em .claude/agents/)\n');
+  console.log('  software   agent-wsmmga-software-{po, dev, db, review, qa, commit}');
+  console.log('  games      agent-wsmmga-games-{gd, systems, playtest, dev, review, qa, commit}');
+  console.log('             (no Claude Code, também gera os subagentes wsmmga-games-* em .claude/agents/)\n');
   console.log('Comandos de memória e contexto:');
-  console.log('  agentwsmmga context --agent dev --goal "<objetivo>"   Monta o contexto reduzido de uma persona');
-  console.log('  agentwsmmga memory add|search|list|get|status          Registra e consulta memórias');
+  console.log('  agentwsmmga context --agent software-dev --goal "<objetivo>"   Monta o contexto reduzido de uma persona');
+  console.log('  agentwsmmga memory add|search|list|get|status|index           Registra e consulta memórias');
+  console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
   console.log('  (use --help em cada comando para ver as opções)\n');
   console.log('Descrição:');
   console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
@@ -96,7 +58,7 @@ function parseArgs(args: string[]): CliOptions {
   const env = valueOf('--env');
   if (env !== undefined) {
     const list = env.split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
-    const invalid = list.filter(e => !ALL_ENVS.includes(e as Environment));
+    const invalid = list.filter(e => !isEnvironment(e));
     if (invalid.length) {
       throw new Error(`Ambiente(s) inválido(s): ${invalid.join(', ')}. Use: ${ALL_ENVS.join(', ')}`);
     }
@@ -153,6 +115,7 @@ async function main() {
 
   if (args[0] === 'context') return runContext(args.slice(1));
   if (args[0] === 'memory') return runMemory(args.slice(1));
+  if (args[0] === 'ui') return runUi(args.slice(1));
 
   if (args.includes('--help') || args.includes('-h')) {
     printHelp();
@@ -222,44 +185,23 @@ async function main() {
   name = name || 'Usuário';
   tone = tone || 'direto';
 
-  const baseDir = scope === 'global' ? os.homedir() : path.resolve(opts.dir ?? process.cwd());
-  const agents = buildAgents(name, tone, packs);
+  const result = generate({ envs: selectedEnvs, scope, packs, name, tone, dir: opts.dir });
 
-  // Alguns ambientes compartilham o mesmo diretório (ex.: Codex e Antigravity em .agents/skills).
-  const skillRoots = new Map<string, Environment[]>();
-  for (const env of selectedEnvs) {
-    const info = ENVIRONMENTS[env];
-    const root = path.join(baseDir, ...(scope === 'global' ? info.globalDir : info.projectDir));
-    skillRoots.set(root, [...(skillRoots.get(root) ?? []), env]);
+  console.log(`\nPronto, ${name}! ${result.agents.length} skills de agentes foram geradas (${packs.join(' + ')}):`);
+  for (const pack of packs) {
+    const ids = result.agents.filter(a => a.id.startsWith(`agent-wsmmga-${pack}-`)).map(a => a.id);
+    console.log(`  ${pack}: ${ids.join(', ')}`);
   }
-
-  for (const skillRoot of skillRoots.keys()) {
-    for (const agent of agents) {
-      const targetDir = path.join(skillRoot, agent.id);
-      fs.mkdirSync(targetDir, { recursive: true });
-      fs.writeFileSync(path.join(targetDir, 'SKILL.md'), renderSkill(agent), 'utf8');
-    }
-  }
-
-  // Subagentes nativos só existem no Claude Code e só fazem sentido no pack game.
-  let subagentsDir: string | undefined;
-  if (selectedEnvs.includes('claude-code') && packs.includes('game')) {
-    subagentsDir = path.join(baseDir, '.claude', 'agents');
-    fs.mkdirSync(subagentsDir, { recursive: true });
-    for (const sub of SUBAGENTS) {
-      fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), renderSubagent(sub), 'utf8');
-    }
-  }
-
-  console.log(`\nPronto, ${name}! ${agents.length} skills de agentes foram geradas (${packs.join(' + ')}):`);
-  console.log(`  ${agents.map(a => a.id).join(', ')}`);
-  for (const [root, envs] of skillRoots) {
+  for (const [root, envs] of result.skillRoots) {
     for (const env of envs) {
       console.log(`- ${ENVIRONMENTS[env].label}: ${root}\n    ${ENVIRONMENTS[env].usage}`);
     }
   }
-  if (subagentsDir) {
-    console.log(`- Subagentes do Claude Code: ${subagentsDir}\n    ${SUBAGENTS.map(s => s.name).join(', ')}`);
+  if (result.subagentsDir) {
+    console.log(`- Subagentes do Claude Code: ${result.subagentsDir}\n    ${SUBAGENTS.map(s => s.name).join(', ')}`);
+  }
+  if (result.removed.length) {
+    console.log(`- Removidos ${result.removed.length} arquivos com os nomes antigos (sem o pack no nome).`);
   }
   console.log('\nSe as skills não aparecerem, reinicie a IDE ou abra uma nova sessão do agente.\n');
 }

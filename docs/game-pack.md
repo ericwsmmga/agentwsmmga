@@ -1,31 +1,31 @@
-# Pack Game Development
+# Pack Games
 
-O pack game gera personas de game design para projetos de jogo. Ele roda ao lado do pack software ou sozinho, com 4 objetivos:
+O pack games gera um time completo de game development, separado do pack software: nomes, personas, perfis de contexto e memórias próprios. Ele roda sozinho ou ao lado do pack software, com 4 objetivos:
 - ser assertivo;
 - não perder contexto entre sessões;
 - salvar decisões de design reutilizáveis;
 - gastar o mínimo de tokens.
 
 ```bash
-agentwsmmga --env claude-code --pack game --name "Seu Nome" --tone direto
-agentwsmmga --env claude-code,gemini --pack software,game --name "Seu Nome" --tone direto
+agentwsmmga --env claude-code --pack games --name "Seu Nome" --tone direto
+agentwsmmga --env claude-code,gemini --pack software,games --name "Seu Nome" --tone direto
 ```
 
-Sem `--pack`, a CLI gera só o pack software, como antes.
+Sem `--pack`, a CLI gera só o pack software. O nome antigo `--pack games` continua aceito.
 
 ## Personas
 
 | Skill | Papel | Contexto padrão (`agentwsmmga context`) |
 | --- | --- | --- |
-| `agent-wsmmga-gd` | Game Designer: pilares, fantasia do jogador, core loop, especificação de sistemas, contrato de feature | design do jogo, decisões, preferências |
-| `agent-wsmmga-systems` | Sistemas e Economia: balanceamento com simulação em script | tuning, design do jogo, decisões |
-| `agent-wsmmga-playtest` | Playtest e Game Feel: scorecard de 7 dimensões, síntese de playtest | design do jogo, tuning, conhecimento do repo |
-| `agent-wsmmga-dev` | Implementa a partir do contrato de feature, respeita a engine registrada em memória e só conclui mudança visível depois de rodar o jogo | decisões, regras, conhecimento do repo, preferências, design do jogo |
-| `agent-wsmmga-review` | Revisão de código | decisões, regras, preferências, conhecimento do repo |
-| `agent-wsmmga-qa` | Validação | regras, decisões, conhecimento do repo, design do jogo |
-| `agent-wsmmga-commit` | Versionamento | preferências, conhecimento do repo |
+| `agent-wsmmga-games-gd` | Game Designer: conceito, pilares, core loop, especificação de sistemas, contrato de feature | design do jogo, decisões, preferências |
+| `agent-wsmmga-games-systems` | Sistemas, Economia e Balanceamento: tabelas e simulação em script | tuning, design do jogo, decisões |
+| `agent-wsmmga-games-playtest` | Playtest e Game Feel: scorecard de 7 dimensões, síntese de playtest | design do jogo, tuning, conhecimento do repo |
+| `agent-wsmmga-games-dev` | Implementa a partir do contrato de feature, respeita a engine registrada em memória, mantém números fora do código e só conclui mudança visível depois de rodar o jogo | design do jogo, decisões, conhecimento do repo, preferências |
+| `agent-wsmmga-games-review` | Revisão de código: contrato de feature, custo por frame, números fixos | decisões, design do jogo, preferências, conhecimento do repo |
+| `agent-wsmmga-games-qa` | Validação: critérios de aceite, casos de borda, exploits | design do jogo, decisões, conhecimento do repo |
+| `agent-wsmmga-games-commit` | Versionamento sem builds nem caches; inclui `design/` e `.agentwsmmga/` | preferências, conhecimento do repo |
 
-Com `--pack software,game`, as personas compartilhadas (dev, review, qa, commit) são geradas uma vez só. O Dev recebe o parágrafo de jogo sempre que o pack game estiver ativo.
+Os dois packs não compartilham personas: com `--pack software,games` são 13 skills, e cada uma só recebe as memórias do próprio pack e as compartilhadas.
 
 ## Fluxo
 
@@ -76,7 +76,7 @@ agentwsmmga memory add --type game-design --title "Pilar: exploração recompens
 agentwsmmga memory add --type tuning --title "Curva de XP" \
   --body "xp(n) = 100 * n^1.5, validada até o nível 30." --tags curva,progressao --source "design/sim/xp.py"
 
-agentwsmmga context --agent systems --goal "balancear economia de ouro"
+agentwsmmga context --agent games-systems --goal "balancear economia de ouro"
 ```
 
 Regras:
@@ -86,12 +86,12 @@ Regras:
 
 ## Subagentes no Claude Code
 
-Quando `claude-code` e o pack `game` são escolhidos juntos, a CLI gera em `.claude/agents/` (ou `~/.claude/agents/` no escopo global):
+Quando `claude-code` e o pack `games` são escolhidos juntos, a CLI gera em `.claude/agents/` (ou `~/.claude/agents/` no escopo global):
 
 | Subagente | Modelo | Ferramentas | Uso |
 | --- | --- | --- | --- |
-| `wsmmga-game-researcher` | haiku | Read, Grep, Glob, WebSearch, WebFetch | Pesquisa de referências para o GD |
-| `wsmmga-design-critic` | sonnet | Read, Grep, Glob | Crítica de especificações e contratos de feature |
-| `wsmmga-playtest-critic` | sonnet | Read, Grep, Glob | Revisão do scorecard e da síntese de playtest |
+| `wsmmga-games-researcher` | haiku | Read, Grep, Glob, WebSearch, WebFetch | Pesquisa de referências para o GD |
+| `wsmmga-games-design-critic` | sonnet | Read, Grep, Glob | Crítica de especificações e contratos de feature |
+| `wsmmga-games-playtest-critic` | sonnet | Read, Grep, Glob | Revisão do scorecard e da síntese de playtest |
 
 O GD e o Playtest delegam pesquisa e crítica a esses subagentes, passando pilares, core loop e o arquivo do sistema no pedido. Isso mantém a conversa principal enxuta. Nos outros ambientes (Gemini, Codex, Antigravity), essa etapa é feita na própria conversa, de forma resumida.

@@ -1,0 +1,390 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Activity, InstalledAgent, Memory, Meta, Project, api } from './api';
+
+type Tab = 'atividade' | 'agentes' | 'memorias' | 'gerar';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'atividade', label: 'Atividade' },
+  { id: 'agentes', label: 'Agentes instalados' },
+  { id: 'memorias', label: 'Memórias' },
+  { id: 'gerar', label: 'Gerar packs' }
+];
+
+const PACK_COLOR: Record<string, string> = {
+  software: 'bg-sky-500/15 text-sky-300 ring-sky-500/30',
+  games: 'bg-fuchsia-500/15 text-fuchsia-300 ring-fuchsia-500/30',
+  '': 'bg-zinc-500/15 text-zinc-300 ring-zinc-500/30'
+};
+
+const STATUS_COLOR: Record<string, string> = {
+  approved: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
+  proposed: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
+  rejected: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
+  superseded: 'bg-zinc-500/15 text-zinc-400 ring-zinc-500/30'
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  approved: 'aprovada', proposed: 'proposta', rejected: 'rejeitada', superseded: 'substituída'
+};
+
+function Badge({ children, className }: { children: React.ReactNode; className: string }) {
+  return <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${className}`}>{children}</span>;
+}
+
+function PackBadge({ pack, empty = 'compartilhada' }: { pack: string; empty?: string }) {
+  return <Badge className={PACK_COLOR[pack] ?? PACK_COLOR['']}>{pack || empty}</Badge>;
+}
+
+function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <div className={`rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 ${className}`}>{children}</div>;
+}
+
+function ErrorBox({ error }: { error: string }) {
+  return error ? <p className="rounded-lg border border-rose-800 bg-rose-950/50 p-3 text-sm text-rose-200">{error}</p> : null;
+}
+
+function when(iso: string) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function shortPath(dir: string, home?: string) {
+  return home && dir.startsWith(home) ? '~' + dir.slice(home.length) : dir;
+}
+
+/* ---------- Atividade ---------- */
+
+function ActivityTab({ meta }: { meta: Meta }) {
+  const [days, setDays] = useState(7);
+  const [data, setData] = useState<Activity | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => {
+    api.activity(days).then(d => { setData(d); setError(''); }).catch(e => setError(e.message));
+  }, [days]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 10_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const ranking = useMemo(() => {
+    const count = new Map<string, number>();
+    data?.events.forEach(e => count.set(e.name, (count.get(e.name) ?? 0) + 1));
+    return [...count.entries()].sort((a, b) => b[1] - a[1]);
+  }, [data]);
+
+  const active = data?.sessions.filter(s => s.active) ?? [];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-400">
+        <span>Lido dos logs locais do Claude Code; atualiza a cada 10 s.</span>
+        <select className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-zinc-100" value={days} onChange={e => setDays(Number(e.target.value))}>
+          {[1, 7, 30].map(d => <option key={d} value={d}>últimos {d} dia(s)</option>)}
+        </select>
+        {data && <span>{data.scannedFiles} sessões verificadas</span>}
+      </div>
+      <ErrorBox error={error} />
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <p className="text-sm text-zinc-400">Rodando agora</p>
+          <p className="mt-1 text-3xl font-semibold">{active.length}</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {active.map(s => (
+              <li key={s.sessionId} className="flex items-center gap-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                <span className="truncate">{shortPath(s.project, meta.home)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card>
+          <p className="text-sm text-zinc-400">Chamadas no período</p>
+          <p className="mt-1 text-3xl font-semibold">{data?.events.length ?? '…'}</p>
+          <p className="mt-2 text-sm text-zinc-400">{data?.sessions.length ?? 0} sessões usaram o agentwsmmga</p>
+        </Card>
+        <Card>
+          <p className="text-sm text-zinc-400">Mais usados</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {ranking.slice(0, 5).map(([name, n]) => (
+              <li key={name} className="flex justify-between gap-2"><span className="truncate font-mono">{name}</span><span className="text-zinc-400">{n}</span></li>
+            ))}
+            {!ranking.length && <li className="text-zinc-500">Nenhuma chamada ainda.</li>}
+          </ul>
+        </Card>
+      </div>
+
+      <Card className="overflow-x-auto p-0">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-zinc-800 text-zinc-400">
+            <tr><th className="p-3">Quando</th><th className="p-3">Agente</th><th className="p-3">Tipo</th><th className="p-3">Pack</th><th className="p-3">Projeto</th></tr>
+          </thead>
+          <tbody>
+            {data?.events.slice(0, 200).map((e, i) => (
+              <tr key={`${e.sessionId}-${e.time}-${i}`} className="border-b border-zinc-800/60 last:border-0">
+                <td className="whitespace-nowrap p-3 text-zinc-400">{when(e.time)}</td>
+                <td className="whitespace-nowrap p-3 font-mono">{e.name}</td>
+                <td className="p-3">{e.kind}</td>
+                <td className="p-3"><PackBadge pack={e.pack} empty="—" /></td>
+                <td className="p-3 text-zinc-400">{shortPath(e.project, meta.home)}</td>
+              </tr>
+            ))}
+            {data && !data.events.length && <tr><td className="p-3 text-zinc-500" colSpan={5}>Nenhuma skill ou subagente do agentwsmmga foi chamado no período.</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- Agentes instalados ---------- */
+
+function AgentsTab({ meta }: { meta: Meta }) {
+  const [agents, setAgents] = useState<InstalledAgent[] | null>(null);
+  const [error, setError] = useState('');
+  const [pack, setPack] = useState('todos');
+
+  useEffect(() => { api.agents().then(setAgents).catch(e => setError(e.message)); }, []);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, InstalledAgent[]>();
+    agents?.filter(a => pack === 'todos' || a.pack === pack).forEach(a => {
+      const key = a.scope === 'global' ? 'Global (todos os projetos)' : shortPath(a.location, meta.home);
+      map.set(key, [...(map.get(key) ?? []), a]);
+    });
+    return [...map.entries()];
+  }, [agents, pack, meta.home]);
+
+  const legacy = agents?.filter(a => a.legacy).length ?? 0;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {['todos', ...meta.packs.map(p => p.id)].map(p => (
+          <button key={p} onClick={() => setPack(p)}
+            className={`rounded-full px-3 py-1 text-sm ${pack === p ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'}`}>{p}</button>
+        ))}
+      </div>
+      <ErrorBox error={error} />
+      {legacy > 0 && (
+        <p className="rounded-lg border border-amber-800 bg-amber-950/40 p-3 text-sm text-amber-200">
+          {legacy} item(ns) com o nome antigo (sem o pack). Gere os packs de novo na aba “Gerar packs” para trocar pelos nomes novos.
+        </p>
+      )}
+      {agents && !groups.length && <p className="text-zinc-500">Nenhum agente do agentwsmmga encontrado.</p>}
+      {groups.map(([location, list]) => (
+        <Card key={location}>
+          <h3 className="mb-3 font-medium">{location}</h3>
+          <div className="grid gap-2 md:grid-cols-2">
+            {list.map(a => (
+              <div key={a.file} className={`rounded-lg border p-3 ${a.legacy ? 'border-amber-800/60' : 'border-zinc-800'}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm">{a.id}</span>
+                  <PackBadge pack={a.pack} empty="sem pack" />
+                  <Badge className="bg-zinc-800 text-zinc-300 ring-zinc-700">{a.kind === 'skill' ? 'skill' : 'subagente'}</Badge>
+                  {a.legacy && <Badge className="bg-amber-500/15 text-amber-300 ring-amber-500/30">nome antigo</Badge>}
+                </div>
+                <p className="mt-2 line-clamp-2 text-sm text-zinc-400">{a.description}</p>
+                <p className="mt-2 text-xs text-zinc-500">{a.envs.join(', ')} · {when(a.updated)}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Memórias ---------- */
+
+function MemoriesTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
+  const [repo, setRepo] = useState(meta.defaultProject);
+  const [memories, setMemories] = useState<Memory[] | null>(null);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [pack, setPack] = useState('todos');
+  const [status, setStatus] = useState('ativas');
+  const [open, setOpen] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api.memories(repo).then(r => { setMemories(r.memories); setError(r.warnings.join(' · ')); }).catch(e => { setMemories([]); setError(e.message); });
+  }, [repo]);
+  useEffect(load, [load]);
+
+  const changeStatus = (id: string, next: string) => {
+    api.setStatus(repo, id, next).then(load).catch(e => setError(e.message));
+  };
+
+  const filtered = (memories ?? []).filter(m => {
+    if (pack !== 'todos' && m.pack !== (pack === 'compartilhada' ? '' : pack)) return false;
+    if (status === 'ativas' && !['approved', 'proposed'].includes(m.status)) return false;
+    if (status !== 'ativas' && status !== 'todas' && m.status !== status) return false;
+    const q = query.trim().toLowerCase();
+    return !q || `${m.title} ${m.body} ${m.tags.join(' ')}`.toLowerCase().includes(q);
+  });
+
+  const typeLabel = Object.fromEntries(meta.types.map(t => [t.id, t.label]));
+  const proposed = memories?.filter(m => m.status === 'proposed').length ?? 0;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <select className="min-w-64 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm" value={repo} onChange={e => setRepo(e.target.value)}>
+          {[...new Set([meta.defaultProject, ...projects.map(p => p.dir)])].map(dir => (
+            <option key={dir} value={dir}>{shortPath(dir, meta.home)}{projects.find(p => p.dir === dir)?.hasMemory ? ' • com memórias' : ''}</option>
+          ))}
+        </select>
+        <input className="flex-1 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm" placeholder="Buscar por título, conteúdo ou tag"
+          value={query} onChange={e => setQuery(e.target.value)} />
+        <select className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm" value={pack} onChange={e => setPack(e.target.value)}>
+          {['todos', ...meta.packs.map(p => p.id), 'compartilhada'].map(p => <option key={p}>{p}</option>)}
+        </select>
+        <select className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm" value={status} onChange={e => setStatus(e.target.value)}>
+          {['ativas', 'todas', ...meta.statuses].map(s => <option key={s} value={s}>{STATUS_LABEL[s] ?? s}</option>)}
+        </select>
+      </div>
+      <ErrorBox error={error} />
+      {proposed > 0 && <p className="text-sm text-amber-300">{proposed} proposta(s) aguardando sua decisão.</p>}
+
+      <div className="space-y-2">
+        {filtered.map(m => (
+          <Card key={m.id} className="p-3">
+            <button className="flex w-full flex-wrap items-center gap-2 text-left" onClick={() => setOpen(open === m.id ? null : m.id)}>
+              <Badge className={STATUS_COLOR[m.status]}>{STATUS_LABEL[m.status]}</Badge>
+              <PackBadge pack={m.pack} />
+              <span className="font-medium">{m.title}</span>
+              <span className="text-xs text-zinc-500">{typeLabel[m.type]} · {m.scope} · {m.updated}</span>
+            </button>
+            {open === m.id && (
+              <div className="mt-3 space-y-2 border-t border-zinc-800 pt-3 text-sm">
+                <p className="whitespace-pre-wrap text-zinc-300">{m.body}</p>
+                <p className="text-xs text-zinc-500">
+                  <span className="font-mono">{m.id}</span> · {m.file}{m.source && ` · origem: ${m.source}`}{m.tags.length > 0 && ` · tags: ${m.tags.join(', ')}`}
+                </p>
+                <div className="flex gap-2">
+                  {m.status !== 'approved' && <button className="rounded-md bg-emerald-600 px-3 py-1 text-white hover:bg-emerald-500" onClick={() => changeStatus(m.id, 'approved')}>Aprovar</button>}
+                  {m.status !== 'rejected' && <button className="rounded-md bg-zinc-800 px-3 py-1 hover:bg-zinc-700" onClick={() => changeStatus(m.id, 'rejected')}>Rejeitar</button>}
+                </div>
+              </div>
+            )}
+          </Card>
+        ))}
+        {memories && !filtered.length && <p className="text-zinc-500">Nenhuma memória com esses filtros.</p>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Gerar packs ---------- */
+
+function GenerateTab({ meta, projects }: { meta: Meta; projects: Project[] }) {
+  const [envs, setEnvs] = useState<string[]>(['claude-code']);
+  const [packs, setPacks] = useState<string[]>(['software']);
+  const [scope, setScope] = useState<'global' | 'project'>('global');
+  const [dir, setDir] = useState(meta.defaultProject);
+  const [name, setName] = useState('');
+  const [tone, setTone] = useState('direto');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+  const [error, setError] = useState('');
+
+  const toggle = (list: string[], value: string) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
+
+  const submit = () => {
+    setBusy(true); setError(''); setResult('');
+    api.generate({ envs, packs, scope, dir: scope === 'project' ? dir : undefined, name, tone })
+      .then(r => setResult(`${r.agents.length} skills geradas em ${r.skillRoots.join(', ')}${r.subagentsDir ? ` + subagentes em ${r.subagentsDir}` : ''}${r.removed.length ? `. ${r.removed.length} arquivo(s) com nome antigo removido(s).` : '.'} Abra uma nova sessão do agente para carregar.`))
+      .catch(e => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+
+  const check = 'h-4 w-4 accent-zinc-100';
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card className="space-y-4">
+        <fieldset>
+          <legend className="mb-2 text-sm text-zinc-400">Packs</legend>
+          {meta.packs.map(p => (
+            <label key={p.id} className="flex items-start gap-2 py-1">
+              <input type="checkbox" className={check} checked={packs.includes(p.id)} onChange={() => setPacks(toggle(packs, p.id))} />
+              <span><span className="font-medium">{p.id}</span> <span className="text-sm text-zinc-400">{p.label}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend className="mb-2 text-sm text-zinc-400">Ambientes</legend>
+          {meta.envs.map(e => (
+            <label key={e.id} className="flex items-center gap-2 py-1">
+              <input type="checkbox" className={check} checked={envs.includes(e.id)} onChange={() => setEnvs(toggle(envs, e.id))} />
+              <span className="text-sm">{e.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      </Card>
+      <Card className="space-y-4">
+        <fieldset className="space-y-1">
+          <legend className="mb-2 text-sm text-zinc-400">Onde instalar</legend>
+          <label className="flex items-center gap-2"><input type="radio" checked={scope === 'global'} onChange={() => setScope('global')} /> Global ({shortPath(meta.home, meta.home) || '~'})</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={scope === 'project'} onChange={() => setScope('project')} /> Num projeto</label>
+          {scope === 'project' && (
+            <select className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm" value={dir} onChange={e => setDir(e.target.value)}>
+              {[...new Set([meta.defaultProject, ...projects.map(p => p.dir)])].map(d => <option key={d} value={d}>{shortPath(d, meta.home)}</option>)}
+            </select>
+          )}
+        </fieldset>
+        <label className="block text-sm text-zinc-400">Seu nome
+          <input className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-zinc-100" value={name} onChange={e => setName(e.target.value)} />
+        </label>
+        <label className="block text-sm text-zinc-400">Tom de voz
+          <input className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-zinc-100" value={tone} onChange={e => setTone(e.target.value)} />
+        </label>
+        <button disabled={busy || !envs.length || !packs.length} onClick={submit}
+          className="w-full rounded-md bg-zinc-100 py-2 font-medium text-zinc-900 hover:bg-white disabled:opacity-40">
+          {busy ? 'Gerando…' : 'Gerar skills'}
+        </button>
+        {result && <p className="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3 text-sm text-emerald-200">{result}</p>}
+        <ErrorBox error={error} />
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- App ---------- */
+
+export function App() {
+  const [tab, setTab] = useState<Tab>('atividade');
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.meta().then(setMeta).catch(e => setError(e.message));
+    api.projects().then(setProjects).catch(() => undefined);
+  }, []);
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">agentwsmmga</h1>
+          <p className="text-sm text-zinc-400">Painel local dos agentes {meta && `· v${meta.version}`}</p>
+        </div>
+        <nav className="flex flex-wrap gap-1 rounded-lg bg-zinc-900 p-1">
+          {TABS.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)}
+              className={`rounded-md px-3 py-1.5 text-sm ${tab === t.id ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-300 hover:bg-zinc-800'}`}>{t.label}</button>
+          ))}
+        </nav>
+      </header>
+      <ErrorBox error={error} />
+      {meta && tab === 'atividade' && <ActivityTab meta={meta} />}
+      {meta && tab === 'agentes' && <AgentsTab meta={meta} />}
+      {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} />}
+      {meta && tab === 'gerar' && <GenerateTab meta={meta} projects={projects} />}
+    </div>
+  );
+}

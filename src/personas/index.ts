@@ -1,52 +1,39 @@
-import { gameDevAddendum, gamePersonas } from './game';
+import { gamesPersonas } from './games';
 import { Persona } from './shared';
 import { softwarePersonas } from './software';
 
 export { renderSkill, Persona } from './shared';
-export { SUBAGENTS, renderSubagent } from './subagents';
+export { SUBAGENTS, LEGACY_SUBAGENTS, renderSubagent } from './subagents';
 
-export const PACKS = ['software', 'game'] as const;
-export type Pack = typeof PACKS[number];
+import { PACKS, Pack, toPack } from '../packs';
+
+export { PACKS, Pack, packOf } from '../packs';
 
 export const PACK_LABELS: Record<Pack, string> = {
   software: 'Software (PO, Dev, DB, Review, QA, Commit)',
-  game: 'Game Development (Game Designer, Sistemas, Playtest + Dev, Review, QA, Commit)'
+  games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit)'
 };
 
-/** Personas do pack software que o pack game reaproveita. */
-const GAME_REUSED = ['agent-wsmmga-dev', 'agent-wsmmga-review', 'agent-wsmmga-qa', 'agent-wsmmga-commit'];
+/** Ids das skills da versão anterior (sem o pack no nome), removidos ao gerar de novo. */
+export const LEGACY_SKILL_IDS = ['po', 'dev', 'db', 'review', 'qa', 'commit', 'gd', 'systems', 'playtest'].map(r => `agent-wsmmga-${r}`);
 
 export function parsePacks(value: string | undefined): Pack[] {
   if (value === undefined) return ['software'];
-  const list = value.split(',').map(p => p.trim().toLowerCase()).filter(Boolean);
-  const invalid = list.filter(p => !(PACKS as readonly string[]).includes(p));
+  const raw = value.split(',').map(p => p.trim().toLowerCase()).filter(Boolean);
+  const invalid = raw.filter(p => !toPack(p));
+  const list = raw.map(p => toPack(p) ?? p);
   if (invalid.length || list.length === 0) {
     throw new Error(`Pack(s) inválido(s): ${invalid.join(', ') || '(vazio)'}. Use: ${PACKS.join(', ')}`);
   }
   return [...new Set(list)] as Pack[];
 }
 
-/**
- * Monta as personas dos packs escolhidos, sem duplicar as compartilhadas.
- * No pack game, o Dev recebe o parágrafo de implementação de jogo.
- */
+const PACK_PERSONAS: Record<Pack, (name: string, tone: string) => Persona[]> = {
+  software: softwarePersonas,
+  games: gamesPersonas
+};
+
+/** Monta as personas dos packs escolhidos, na ordem pedida. */
 export function buildAgents(name: string, tone: string, packs: Pack[] = ['software']): Persona[] {
-  const software = softwarePersonas(name, tone);
-  const hasGame = packs.includes('game');
-  const withGameDev = (agent: Persona): Persona =>
-    hasGame && agent.id === 'agent-wsmmga-dev' ? { ...agent, content: agent.content + gameDevAddendum() } : agent;
-
-  const result: Persona[] = [];
-  const add = (agent: Persona) => {
-    if (!result.some(a => a.id === agent.id)) result.push(withGameDev(agent));
-  };
-
-  for (const pack of packs) {
-    if (pack === 'software') software.forEach(add);
-    if (pack === 'game') {
-      gamePersonas(name, tone).forEach(add);
-      software.filter(a => GAME_REUSED.includes(a.id)).forEach(add);
-    }
-  }
-  return result;
+  return [...new Set(packs)].flatMap(pack => PACK_PERSONAS[pack](name, tone));
 }

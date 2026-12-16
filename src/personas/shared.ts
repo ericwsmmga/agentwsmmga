@@ -23,21 +23,27 @@ export function userContext(name: string, tone: string): string {
   return `**Contexto do Usuário:**\n- Nome: ${name}\n- Tom de voz: ${tone}`;
 }
 
-/** Ensina cada persona a consumir apenas o contexto persistido necessário para a sua responsabilidade. */
-export function memoryDirective(shortId: string): string {
+/**
+ * Ensina cada persona a consultar e a registrar o contexto persistido do projeto,
+ * sempre filtrado pelo pack dela, para não misturar decisões de domínios diferentes.
+ */
+export function memoryDirective(agentId: string, pack: string): string {
   return `
 
-**Contexto Persistido (memórias):**
-- Antes de começar, recupere só o contexto necessário para a tarefa, em vez de pedir o histórico das sessões anteriores:
-  \`agentwsmmga context --agent ${shortId} --goal "<objetivo da tarefa>"\`
-  Para focar em um tipo, adicione \`--type decision\`, \`business-rule\`, \`preference\` ou \`repo-knowledge\`. Para aprofundar, use \`agentwsmmga memory search <palavras>\` ou \`agentwsmmga memory get <id>\`.
-- Decisões aprovadas prevalecem sobre propostas. Consulte rejeitadas ou substituídas (\`--include-inactive\`) apenas quando precisar entender por que um caminho foi descartado.
+**Contexto Persistido do projeto (memórias do pack ${pack}):**
+- Antes de começar, recupere só o contexto necessário, em vez de pedir o histórico das conversas anteriores:
+  \`agentwsmmga context --agent ${agentId} --goal "<objetivo da tarefa>"\`
+  Para uma visão geral barata, leia \`.agentwsmmga/INDEX.md\` (uma linha por memória). Para aprofundar, use \`agentwsmmga memory search <palavras> --pack ${pack}\` ou \`agentwsmmga memory get <id>\`.
+- Decisões aprovadas prevalecem sobre propostas. Consulte rejeitadas ou substituídas (\`--include-inactive\`) só quando precisar entender por que um caminho foi descartado.
 - Ao usar uma memória, cite o id dela. Se ela conflitar com o código ou com o pedido atual, aponte o conflito ao usuário.
-- Para registrar uma decisão, regra ou preferência nova: \`agentwsmmga memory add --type <tipo> --title "<título>" --body "<conteúdo>" --source "<origem>"\`. Ela nasce como proposta; só marque como aprovada (\`agentwsmmga memory status <id> approved\`) depois que o usuário aprovar. Nunca grave segredos ou credenciais.
+- **Registre durante a conversa, não só no fim.** Sempre que o usuário fechar uma decisão estrutural (arquitetura, stack ou engine, critério do projeto, regra de negócio, padrão de código, pilar ou mecânica), registre na hora:
+  \`agentwsmmga memory add --pack ${pack} --type <tipo> --title "<título curto>" --body "<decisão e motivo, em até 5 linhas>" --tags <temas> --source "conversa AAAA-MM-DD: <assunto>"\`
+  Se a decisão substituir outra, use \`--supersedes <id>\`. Ela nasce como proposta; ao fim da tarefa, liste as propostas da sessão e pergunte quais aprovar (\`agentwsmmga memory status <id> approved\`). Nunca aprove sozinho e nunca grave segredos ou credenciais.
+- As memórias ficam em \`.agentwsmmga/\` e são versionadas com o código: inclua esses arquivos no commit da tarefa.
 - Se o comando \`agentwsmmga\` não estiver disponível, siga com a documentação do projeto.`;
 }
 
-/** Acrescenta a diretiva de memória ao fim do conteúdo de cada persona. */
-export function withMemory(agents: Persona[]): Persona[] {
-  return agents.map(agent => ({ ...agent, content: agent.content + memoryDirective(agent.id.replace('agent-wsmmga-', '')) }));
+/** Acrescenta a diretiva de memória do pack ao fim do conteúdo de cada persona. */
+export function withMemory(agents: Persona[], pack: string): Persona[] {
+  return agents.map(agent => ({ ...agent, content: agent.content + memoryDirective(agent.id.replace('agent-wsmmga-', ''), pack) }));
 }

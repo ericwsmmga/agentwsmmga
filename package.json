@@ -13,8 +13,9 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "tsc && node --test test/context.test.js test/packs.test.js test/cli.test.js",
-    "test:coverage": "tsc && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=80 test/context.test.js test/packs.test.js test/cli.test.js"
+    "build:web": "npm --prefix web ci && npm --prefix web run build",
+    "test": "tsc && node --test test/context.test.js test/packs.test.js test/cli.test.js test/server.test.js",
+    "test:coverage": "tsc && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=80 test/context.test.js test/packs.test.js test/cli.test.js test/server.test.js"
   },
   "keywords": [
     "ai",

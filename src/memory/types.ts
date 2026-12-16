@@ -1,3 +1,5 @@
+import { LEGACY_AGENT_IDS, Pack } from '../packs';
+
 export const MEMORY_TYPES = ['decision', 'business-rule', 'preference', 'repo-knowledge', 'game-design', 'tuning'] as const;
 export type MemoryType = typeof MEMORY_TYPES[number];
 
@@ -39,7 +41,9 @@ export interface Memory {
   status: MemoryStatus;
   title: string;
   tags: string[];
-  /** Personas para as quais a memória é relevante (ids curtos: po, dev...). Vazio = todas. */
+  /** Pack da memória (software, games...). Vazio = vale para todos os packs. */
+  pack: Pack | '';
+  /** Personas para as quais a memória é relevante (ids: software-dev, games-gd...). Vazio = todas do pack. */
   agents: string[];
   /** Origem da informação: arquivo, PR, issue, conversa. */
   source: string;
@@ -62,7 +66,21 @@ export function isMemoryStatus(value: string): value is MemoryStatus {
   return (MEMORY_STATUSES as readonly string[]).includes(value);
 }
 
-/** Aceita "dev" ou "agent-wsmmga-dev" e devolve o id curto. */
+/**
+ * Aceita "software-dev", "agent-wsmmga-software-dev" ou o id antigo "dev"
+ * e devolve o id sem prefixo, já com o pack (software-dev).
+ */
 export function normalizeAgent(agent: string): string {
-  return agent.trim().toLowerCase().replace(/^agent-wsmmga-/, '');
+  const id = agent.trim().toLowerCase().replace(/^agent-wsmmga-/, '');
+  return LEGACY_AGENT_IDS[id] ?? id;
+}
+
+/** Tipos que só existem no pack games: sem --pack, a memória já nasce nele. */
+const TYPE_DEFAULT_PACK: Partial<Record<MemoryType, Pack>> = {
+  'game-design': 'games',
+  tuning: 'games'
+};
+
+export function defaultPackFor(type: MemoryType): Pack | '' {
+  return TYPE_DEFAULT_PACK[type] ?? '';
 }

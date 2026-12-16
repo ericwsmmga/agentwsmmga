@@ -57,7 +57,8 @@ test('memory add, get, list, search e status com os tipos de game', () => {
   out = []; memory('get', gd);
   assert.match(output(), /Design do jogo/);
   assert.match(output(), /origem: design\/pilares\.md/);
-  assert.match(output(), /personas: gd/);
+  assert.match(output(), /personas: games-gd/);
+  assert.match(output(), /pack: games/);
 
   out = []; memory('list', '--type', 'tuning');
   assert.match(output(), /Custo da espada/);
@@ -116,7 +117,8 @@ test('memory valida entradas e mostra ajuda', () => {
 test('context monta o contexto do systems e valida a persona', () => {
   addAndGetId('--type', 'tuning', '--status', 'approved', '--title', 'Curva de ouro', '--body', 'Ouro por fase cresce 10%.', '--tags', 'economia');
   out = []; runContext(['--agent', 'systems', '--goal', 'balancear ouro', '--repo', repoDir]);
-  assert.match(output(), /Designer de Sistemas e Economia/);
+  assert.match(output(), /Sistemas, Economia e Balanceamento/);
+  assert.match(output(), /Pack: games/);
   assert.match(output(), /Tuning e balanceamento/);
   assert.match(output(), /Curva de ouro/);
 
@@ -127,4 +129,35 @@ test('context monta o contexto do systems e valida a persona', () => {
   assert.throws(() => runContext(['--agent', 'gd', '--limit', '0', '--repo', repoDir]), /--limit/);
   out = []; runContext(['--help']);
   assert.match(output(), /game-design/);
+});
+
+test('memory add/list/search filtram por --pack e memory index regera o índice', () => {
+  addAndGetId('--type', 'decision', '--pack', 'games', '--title', 'Engine Godot', '--body', 'Godot 4.');
+  addAndGetId('--type', 'decision', '--pack', 'software', '--title', 'API NestJS', '--body', 'NestJS.');
+  addAndGetId('--type', 'decision', '--pack', 'shared', '--title', 'Commits em português', '--body', 'Padrão.');
+
+  out = []; memory('list', '--pack', 'games');
+  assert.match(output(), /Engine Godot \(Decisões arquiteturais, games, repo\)/);
+  assert.match(output(), /Commits em português \(Decisões arquiteturais, compartilhada/);
+  assert.doesNotMatch(output(), /API NestJS/);
+
+  out = []; memory('list', '--pack', 'shared');
+  assert.match(output(), /Commits em português/);
+  assert.doesNotMatch(output(), /Engine Godot/);
+
+  out = []; memory('search', 'godot nestjs', '--pack', 'software');
+  assert.match(output(), /API NestJS/);
+  assert.doesNotMatch(output(), /Engine Godot/);
+
+  assert.throws(() => memory('add', '--type', 'decision', '--pack', 'viagens', '--title', 'x', '--body', 'y'), /Pack inválido: viagens/);
+
+  fs.rmSync(path.join(repoDir, '.agentwsmmga', 'INDEX.md'));
+  out = []; memory('index');
+  assert.match(output(), /Índice atualizado/);
+  assert.match(fs.readFileSync(path.join(repoDir, '.agentwsmmga', 'INDEX.md'), 'utf8'), /## Pack games/);
+
+  out = []; runContext(['--agent', 'software-dev', '--pack', 'games', '--goal', 'engine', '--repo', repoDir]);
+  assert.match(output(), /Engine Godot/);
+  out = []; memory('--help');
+  assert.match(output(), /index/);
 });
