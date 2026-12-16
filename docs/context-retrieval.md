@@ -139,6 +139,10 @@ Entradas:
 | `games-review` | decisões, design do jogo, preferências, conhecimento do repo | padrão, performance, arquitetura, teste | 10 |
 | `games-qa` | design do jogo, decisões, conhecimento do repo | teste, critério, borda, exploit | 8 |
 | `games-commit` | preferências, conhecimento do repo | git, branch, commit, lfs, build | 6 |
+| `games-art` | design do jogo, decisões, conhecimento do repo, preferências | arte, visual, paleta, asset, licença | 8 |
+| `games-anim` | design do jogo, decisões, conhecimento do repo | animação, efeito, partícula, juice | 6 |
+| `games-content` | design do jogo, tuning, decisões | conteúdo, inimigo, arma, evento, progressão | 8 |
+| `games-sprint` | design do jogo, decisões, preferências | arte, animação, conteúdo, polimento | 6 |
 
 Cada persona recebe só as memórias do próprio pack e as compartilhadas: o `software-dev` nunca vê a engine do jogo, e o `games-dev` nunca vê as regras de negócio do sistema web. `tuning` fica fora do `games-dev` e do `games-qa` de propósito: números mudam muito e só interessam a quem balanceia ou avalia o feel.
 

@@ -20,7 +20,7 @@ O ambiente de desenvolvimento não precisa ser chato! Nossos agentes são progra
 
 Cada agente possui não apenas uma função técnica, mas também um "personagem" que dita seu tom e personalidade nas conversas. Embora tragam uma pitada de cultura pop para deixar o ambiente leve, eles são **diretos e focados**, sem enrolação ou jogar conversa fora.
 
-O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (6 personas, padrão) e **games** (7 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 13 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
+O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (6 personas, padrão) e **games** (11 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 17 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
 
 Pack **software**:
 
@@ -168,6 +168,10 @@ Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). �
 | `agent-wsmmga-games-review` | **Review:** contrato de feature, custo por frame, números fixos no código. |
 | `agent-wsmmga-games-qa` | **QA:** critérios de aceite, casos de borda e exploits. |
 | `agent-wsmmga-games-commit` | **Commit:** sem builds nem caches; inclui `design/` e `.agentwsmmga/`. |
+| `agent-wsmmga-games-art` | **Diretor de Arte:** bíblia visual, auditoria, assets gratuitos com licença segura (CC0 primeiro), padronização na paleta e créditos em `docs/ASSET_CREDITS.md`. |
+| `agent-wsmmga-games-anim` | **Animação, VFX e Juice:** efeitos de impacto, morte e coleta, transições de UI e spritesheets, com foco em clareza e desempenho. |
+| `agent-wsmmga-games-content` | **Designer de Conteúdo:** inimigos, armas e evoluções, eventos, progressão e desafios, com pacote de lançamento por impacto × custo. |
+| `agent-wsmmga-games-sprint` | **Sprint em paralelo:** orquestra arte, animação e conteúdo com subagentes, cada implementação numa worktree própria. |
 
 **Fluxo:** GD → Dev → Playtest → Systems → Review/QA → Commit.
 
@@ -179,7 +183,7 @@ agentwsmmga memory add --type game-design --title "Pilar: exploração recompens
 agentwsmmga memory add --pack games --type decision --title "Engine Godot 4" --body "..." --source "conversa 2026-12-16: engine"
 ```
 
-**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` (haiku), `wsmmga-games-design-critic` e `wsmmga-games-playtest-critic` (sonnet), com ferramentas restritas. O GD e o Playtest delegam pesquisa e crítica a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
+**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` e `wsmmga-games-asset-scout` (haiku), `wsmmga-games-design-critic`, `wsmmga-games-playtest-critic`, `wsmmga-games-visual-critic` e `wsmmga-games-content-ideator` (sonnet, só leitura) e `wsmmga-games-polish-implementer` (sonnet, edita numa worktree própria). As skills delegam pesquisa, crítica e implementações independentes a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
 
 Guia completo: [docs/game-pack.md](docs/game-pack.md).
 

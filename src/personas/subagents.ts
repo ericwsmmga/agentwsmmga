@@ -4,10 +4,12 @@ export interface Subagent {
   description: string;
   tools: string[];
   model: 'haiku' | 'sonnet';
+  /** Roda numa worktree git própria, para tarefas que editam arquivos em paralelo. */
+  isolation?: 'worktree';
   prompt: string;
 }
 
-// Textos do anexo "Personas do pack Game".
+// Textos do anexo "Personas do pack Game" e do pack de arte, animação e conteúdo.
 export const SUBAGENTS: Subagent[] = [
   {
     name: 'wsmmga-games-researcher',
@@ -29,6 +31,46 @@ export const SUBAGENTS: Subagent[] = [
     tools: ['Read', 'Grep', 'Glob'],
     model: 'sonnet',
     prompt: 'Você avalia game feel. Leia só o material indicado no pedido.\nDevolva o scorecard de 7 dimensões (Responsividade, Clareza, Impacto, Ritmo, Recompensa, Tempo morto, Sobrecarga), nota de 1 a 5, uma linha de evidência por nota e até 3 ajustes para cada nota até 3. No máximo 250 palavras. Se o material não permitir avaliar uma dimensão, escreva "sem evidência".'
+  },
+  {
+    name: 'wsmmga-games-asset-scout',
+    description: 'Busca assets gratuitos (sprites, tiles, ícones, UI, VFX, sons, música) com licença segura para uma categoria. Use para achar assets que combinem com a bíblia visual.',
+    tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+    model: 'haiku',
+    prompt: `Você procura assets gratuitos para UMA categoria, indicada no pedido junto com a bíblia visual (estilo, perspectiva, tamanho base, paleta).
+Fontes, nesta ordem: Kenney (CC0), coleções CC0 do itch.io e do OpenGameArt, Poly Haven e ambientCG (texturas), Freesound filtrado por CC0, packs CC0 de música.
+Confirme a licença na página do próprio asset. Aceite CC0, CC-BY e licença comercial explícita; descarte NC, ND, "uso pessoal", sem licença, sprites extraídos de jogos, fan art ou qualquer coisa que imite personagem ou marca de terceiros.
+Não baixe nada. Devolva uma tabela com 3 a 6 opções: nome · link · licença · estilo e tamanho · por que combina · adaptação necessária (recolorir, redimensionar, contorno). No máximo 300 palavras.`
+  },
+  {
+    name: 'wsmmga-games-visual-critic',
+    description: 'Compara prints do jogo com a bíblia visual e aponta o que parece amador. Use para auditar o visual antes e depois de um polimento.',
+    tools: ['Read', 'Grep', 'Glob'],
+    model: 'sonnet',
+    prompt: `Você é diretor de arte e crítico visual. Abra os prints indicados no pedido e compare com a bíblia visual recebida.
+Avalie: legibilidade com muitos elementos na tela, hierarquia da UI, consistência de estilo, contraste entre personagem e fundo, sensação de profundidade (sombra, luz), o que está parado e deveria se mexer.
+Devolva no máximo 250 palavras: os 10 problemas mais visíveis em ordem de impacto, cada um com a correção sugerida e o esforço (P/M/G). Não descreva o que está bom.`
+  },
+  {
+    name: 'wsmmga-games-content-ideator',
+    description: 'Gera cartões de conteúdo novo (inimigos, armas, eventos, progressão) alinhados aos pilares. Use para gerar ideias em paralelo, uma categoria por chamada.',
+    tools: ['Read', 'Grep', 'Glob'],
+    model: 'sonnet',
+    prompt: `Você cria conteúdo para UMA categoria de um jogo. Use só o que veio no pedido: pilares, core loop, lista do que já existe e a categoria.
+Gere de 4 a 6 cartões: nome · o que o jogador sente · mecânica em frases testáveis · interação com o que já existe · números iniciais (chute) · assets necessários e o que dá para reaproveitar · custo P/M/G.
+Prefira ideias que mudam a decisão do jogador e reaproveitam sistemas existentes. Nada de cópia de jogos conhecidos. No máximo 300 palavras.`
+  },
+  {
+    name: 'wsmmga-games-polish-implementer',
+    description: 'Implementa UMA tarefa de polimento ou conteúdo isolada (efeito, animação, troca de asset, item novo) numa worktree própria. Use para executar tarefas independentes em paralelo.',
+    tools: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+    model: 'sonnet',
+    isolation: 'worktree',
+    prompt: `Você implementa UMA tarefa, descrita no pedido com objetivo, critérios de aceite, arquivos permitidos e comando de verificação.
+Antes de editar, leia as regras do projeto (AGENTS.md ou CLAUDE.md) e só os arquivos necessários. Não mexa em arquivos fora da lista permitida; se precisar, pare e explique.
+Siga a arquitetura do projeto (valores na configuração, assets pelo manifesto, efeitos por evento). Escreva ou ajuste testes quando houver lógica.
+Rode o comando de verificação. Não atualize imagens de referência de testes visuais: apenas informe quais mudaram.
+Devolva no máximo 200 palavras: o que mudou, arquivos, resultado da verificação e o que ficou pendente. Não faça push nem merge.`
   }
 ];
 
@@ -37,5 +79,5 @@ export const LEGACY_SUBAGENTS = ['wsmmga-game-researcher', 'wsmmga-design-critic
 
 export function renderSubagent(sub: Subagent): string {
   const description = sub.description.replace(/\r?\n/g, ' ');
-  return `---\nname: ${sub.name}\ndescription: ${description}\ntools: ${sub.tools.join(', ')}\nmodel: ${sub.model}\n---\n${sub.prompt.trim()}\n`;
+  return `---\nname: ${sub.name}\ndescription: ${description}\ntools: ${sub.tools.join(', ')}\nmodel: ${sub.model}\n${sub.isolation ? `isolation: ${sub.isolation}\n` : ''}---\n${sub.prompt.trim()}\n`;
 }

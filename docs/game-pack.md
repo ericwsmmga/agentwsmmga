@@ -24,8 +24,12 @@ Sem `--pack`, a CLI gera só o pack software. O nome antigo `--pack games` conti
 | `agent-wsmmga-games-review` | Revisão de código: contrato de feature, custo por frame, números fixos | decisões, design do jogo, preferências, conhecimento do repo |
 | `agent-wsmmga-games-qa` | Validação: critérios de aceite, casos de borda, exploits | design do jogo, decisões, conhecimento do repo |
 | `agent-wsmmga-games-commit` | Versionamento sem builds nem caches; inclui `design/` e `.agentwsmmga/` | preferências, conhecimento do repo |
+| `agent-wsmmga-games-art` | Diretor de Arte: bíblia visual, auditoria, assets gratuitos com licença segura, padronização na paleta, integração pelo manifesto | design do jogo, decisões, conhecimento do repo, preferências |
+| `agent-wsmmga-games-anim` | Animação, VFX e Juice: efeitos por código, impacto, morte, coleta, transições de UI, spritesheets | design do jogo, decisões, conhecimento do repo |
+| `agent-wsmmga-games-content` | Designer de Conteúdo: rejogabilidade, cartões de conteúdo, pacote de lançamento | design do jogo, tuning, decisões |
+| `agent-wsmmga-games-sprint` | Sprint em paralelo: preparar → descobrir → decidir → implementar (até 4 worktrees) → integrar | design do jogo, decisões, preferências |
 
-Os dois packs não compartilham personas: com `--pack software,games` são 13 skills, e cada uma só recebe as memórias do próprio pack e as compartilhadas.
+Os dois packs não compartilham personas: com `--pack software,games` são 17 skills, e cada uma só recebe as memórias do próprio pack e as compartilhadas.
 
 ## Fluxo
 
@@ -93,5 +97,15 @@ Quando `claude-code` e o pack `games` são escolhidos juntos, a CLI gera em `.cl
 | `wsmmga-games-researcher` | haiku | Read, Grep, Glob, WebSearch, WebFetch | Pesquisa de referências para o GD |
 | `wsmmga-games-design-critic` | sonnet | Read, Grep, Glob | Crítica de especificações e contratos de feature |
 | `wsmmga-games-playtest-critic` | sonnet | Read, Grep, Glob | Revisão do scorecard e da síntese de playtest |
+| `wsmmga-games-asset-scout` | haiku | Read, Grep, Glob, WebSearch, WebFetch | Assets gratuitos de uma categoria com link e licença, sem baixar nada |
+| `wsmmga-games-visual-critic` | sonnet | Read, Grep, Glob | Os 10 problemas visuais mais graves a partir de prints |
+| `wsmmga-games-content-ideator` | sonnet | Read, Grep, Glob | 4 a 6 cartões de conteúdo de uma categoria |
+| `wsmmga-games-polish-implementer` | sonnet | Read, Grep, Glob, Edit, Write, Bash (worktree própria) | Uma tarefa de polimento ou conteúdo, sem push nem merge |
 
-O GD e o Playtest delegam pesquisa e crítica a esses subagentes, passando pilares, core loop e o arquivo do sistema no pedido. Isso mantém a conversa principal enxuta. Nos outros ambientes (Gemini, Codex, Antigravity), essa etapa é feita na própria conversa, de forma resumida.
+O GD, o Playtest, a Arte, o Conteúdo e o Sprint delegam pesquisa, crítica e implementações independentes a esses subagentes, passando pilares, core loop, bíblia visual e os arquivos relevantes no pedido. Isso mantém a conversa principal enxuta. Nos outros ambientes (Gemini, Codex, Antigravity), essa etapa é feita na própria conversa, de forma resumida.
+
+## Assets gratuitos: regras da persona de arte
+
+- Ordem de busca: Kenney (CC0), coleções CC0 do itch.io e do OpenGameArt, Poly Haven e ambientCG (texturas), Freesound filtrado por CC0, packs CC0 de música.
+- Aceita CC0, CC-BY e licença comercial explícita. Rejeita NC, ND, "uso pessoal", sem licença, sprites extraídos de outros jogos, fan art e imitação de personagens ou marcas.
+- Todo asset é registrado em `docs/ASSET_CREDITS.md` do jogo, e o usuário aprova antes de qualquer download.

@@ -34,7 +34,7 @@ function newRepo() {
 }
 
 const SOFTWARE = ['po', 'dev', 'db', 'review', 'qa', 'commit'].map(r => `agent-wsmmga-software-${r}`);
-const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit'].map(r => `agent-wsmmga-games-${r}`);
+const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit', 'art', 'anim', 'content', 'sprint'].map(r => `agent-wsmmga-games-${r}`);
 
 /* ---------- Packs e nomes ---------- */
 
@@ -51,10 +51,10 @@ test('pack games é um time completo com o prefixo agent-wsmmga-games-', () => {
   assert.deepEqual(ids(buildAgents('Eric', 'direto', ['games'])), GAMES);
 });
 
-test('os dois packs juntos geram 13 personas separadas, sem nomes repetidos', () => {
+test('os dois packs juntos geram 17 personas separadas, sem nomes repetidos', () => {
   const all = ids(buildAgents('Eric', 'direto', ['software', 'games']));
-  assert.equal(all.length, 13);
-  assert.equal(new Set(all).size, 13);
+  assert.equal(all.length, 17);
+  assert.equal(new Set(all).size, 17);
   assert.deepEqual(all, [...SOFTWARE, ...GAMES]);
 });
 
@@ -136,8 +136,15 @@ test('subagentes wsmmga-games-* só são gerados com claude-code + games', () =>
   assert.equal(result.status, 0, result.stderr);
   const agentsDir = path.join(both, '.claude', 'agents');
   assert.deepEqual(fs.readdirSync(agentsDir).sort(), [
-    'wsmmga-games-design-critic.md', 'wsmmga-games-playtest-critic.md', 'wsmmga-games-researcher.md'
+    'wsmmga-games-asset-scout.md', 'wsmmga-games-content-ideator.md', 'wsmmga-games-design-critic.md',
+    'wsmmga-games-playtest-critic.md', 'wsmmga-games-polish-implementer.md', 'wsmmga-games-researcher.md',
+    'wsmmga-games-visual-critic.md'
   ]);
+  const implementer = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-polish-implementer.md'), 'utf8');
+  assert.match(implementer, /tools: Read, Grep, Glob, Edit, Write, Bash\nmodel: sonnet\nisolation: worktree\n---\n/);
+  const scout = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-asset-scout.md'), 'utf8');
+  assert.match(scout, /tools: Read, Grep, Glob, WebSearch, WebFetch\nmodel: haiku\n---\n/);
+  assert.match(scout, /Não baixe nada/);
   const researcher = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-researcher.md'), 'utf8');
   assert.match(researcher, /^---\nname: wsmmga-games-researcher\n/);
   assert.match(researcher, /tools: Read, Grep, Glob, WebSearch, WebFetch\nmodel: haiku/);
@@ -146,7 +153,7 @@ test('subagentes wsmmga-games-* só são gerados com claude-code + games', () =>
   const gemini = tmpDir();
   runCli(['--env', 'gemini', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', gemini]);
   assert.equal(fs.existsSync(path.join(gemini, '.claude', 'agents')), false);
-  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 7);
+  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 11);
 });
 
 test('gerar de novo remove só as skills e subagentes com os nomes antigos gerados pelo agentwsmmga', () => {
@@ -244,4 +251,29 @@ test('memória com pack inválido no arquivo é ignorada com aviso', () => {
   const { memories, warnings } = loadMemories(repo, { includeGlobal: false });
   assert.equal(memories.length, 0);
   assert.match(warnings[0], /pack inválido "viagens"/);
+});
+
+test('arte, animação, conteúdo e sprint orientam o fluxo com subagentes e regras de licença', () => {
+  const byId = Object.fromEntries(buildAgents('Eric', 'direto', ['games']).map(a => [a.id, a.content]));
+  const art = byId['agent-wsmmga-games-art'];
+  assert.match(art, /CC0/);
+  assert.match(art, /docs\/ASSET_CREDITS\.md/);
+  assert.match(art, /wsmmga-games-asset-scout/);
+  assert.match(byId['agent-wsmmga-games-anim'], /agent-wsmmga-games-sprint/);
+  assert.match(byId['agent-wsmmga-games-content'], /wsmmga-games-content-ideator/);
+  const sprint = byId['agent-wsmmga-games-sprint'];
+  for (const sub of ['visual-critic', 'asset-scout', 'content-ideator', 'polish-implementer']) {
+    assert.match(sprint, new RegExp(`wsmmga-games-${sub}`));
+  }
+  for (const [id, content] of Object.entries(byId)) {
+    assert.doesNotMatch(content, /agent-wsmmga-(?!games-)[a-z]+\b(?!-)/, `${id} cita persona sem o prefixo games-`);
+  }
+});
+
+test('perfis de contexto das novas personas: só conteúdo recebe tuning', () => {
+  assert.equal(profileFor('agent-wsmmga-games-art').id, 'games-art');
+  assert.ok(profileFor('games-content').types.includes('tuning'));
+  for (const id of ['games-art', 'games-anim', 'games-sprint']) {
+    assert.ok(!profileFor(id).types.includes('tuning'), id);
+  }
 });

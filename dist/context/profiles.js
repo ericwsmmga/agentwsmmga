@@ -45,7 +45,19 @@ const GAMES = [
         focusTags: ['teste', 'criterio', 'borda', 'exploit', 'validacao'], limit: 8, budget: 4000 },
     { id: 'games-commit', label: 'Versionamento de Jogos', pack: 'games',
         types: ['preference', 'repo-knowledge'],
-        focusTags: ['git', 'branch', 'commit', 'release', 'lfs', 'build'], limit: 6, budget: 2500 }
+        focusTags: ['git', 'branch', 'commit', 'release', 'lfs', 'build'], limit: 6, budget: 2500 },
+    { id: 'games-art', label: 'Diretor de Arte', pack: 'games',
+        types: ['game-design', 'decision', 'repo-knowledge', 'preference'],
+        focusTags: ['arte', 'visual', 'paleta', 'asset', 'sprite', 'ui', 'licenca', 'estilo'], limit: 8, budget: 4000 },
+    { id: 'games-anim', label: 'Animação, VFX e Juice', pack: 'games',
+        types: ['game-design', 'decision', 'repo-knowledge'],
+        focusTags: ['animacao', 'efeito', 'vfx', 'particula', 'juice', 'feedback', 'desempenho'], limit: 6, budget: 3000 },
+    { id: 'games-content', label: 'Designer de Conteúdo', pack: 'games',
+        types: ['game-design', 'tuning', 'decision'],
+        focusTags: ['conteudo', 'inimigo', 'arma', 'evento', 'mapa', 'progressao', 'desafio'], limit: 8, budget: 4000 },
+    { id: 'games-sprint', label: 'Sprint de Polimento em Paralelo', pack: 'games',
+        types: ['game-design', 'decision', 'preference'],
+        focusTags: ['arte', 'animacao', 'conteudo', 'polimento', 'prioridade'], limit: 6, budget: 3000 }
 ];
 exports.AGENT_PROFILES = Object.fromEntries([...SOFTWARE, ...GAMES].map(p => [p.id, p]));
 /** Perfil usado quando o agente informado não é uma das personas conhecidas. */
