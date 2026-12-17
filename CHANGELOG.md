@@ -1,3 +1,10 @@
+# [1.11.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.10.1...v1.11.0) (2026-12-17)
+
+
+### Features
+
+* comando update e skill de mantenedor ([206a757](https://github.com/ericwsmmga/agentwsmmga/commit/206a757b3992f6918210899d7a1de22e36391fed))
+
 ## [1.10.1](https://github.com/ericwsmmga/agentwsmmga/compare/v1.10.0...v1.10.1) (2026-12-17)
 
 
