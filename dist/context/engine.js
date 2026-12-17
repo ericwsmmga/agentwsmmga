@@ -93,6 +93,8 @@ function scoreMemories(memories, terms, options = {}) {
             continue;
         if (statuses && !statuses.includes(memory.status))
             continue;
+        if (options.excludeCapturedProposals && memory.status === 'proposed' && memory.origin?.startsWith('capture:'))
+            continue;
         if (agent && memory.agents.length > 0 && !memory.agents.includes(agent))
             continue;
         if (options.pack && memory.pack && memory.pack !== options.pack)
@@ -156,7 +158,8 @@ function buildContext(request) {
         pack: request.pack ?? profile.pack,
         focusTags: profile.focusTags,
         includeInactive: request.includeInactive,
-        requireMatch: terms.length > 0
+        requireMatch: terms.length > 0,
+        excludeCapturedProposals: true
     });
     const items = [];
     const omitted = [];

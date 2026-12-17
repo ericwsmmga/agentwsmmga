@@ -141,11 +141,19 @@ function eventsFromLine(line: string): RawEvent[] {
 export const APP_SCRATCH_PROJECT = 'app:avulsas';
 const APP_SCRATCH_NAME = 'Conversas avulsas do app';
 
-/** Uma worktree do Claude Code (<projeto>/.claude/worktrees/<nome>) conta como o próprio projeto. */
+/**
+ * Uma worktree do Claude Code (<projeto>/.claude/worktrees/<nome>) conta como o próprio projeto,
+ * e um symlink (ex.: ~/Development/app -> software/app) vira o caminho real, para não duplicar projetos.
+ */
 export function projectRoot(dir: string): string {
   const marker = `${path.sep}.claude${path.sep}worktrees${path.sep}`;
   const index = dir.indexOf(marker);
-  return index >= 0 ? dir.slice(0, index) : dir;
+  const root = index >= 0 ? dir.slice(0, index) : dir;
+  try {
+    return fs.realpathSync(root);
+  } catch {
+    return root;
+  }
 }
 
 function countWorking(nodes: TreeNode[]): number {
@@ -182,7 +190,7 @@ export function summarizeProjects(sessions: SessionSummary[], events: ActivityEv
 }
 
 /** Pastas temporárias de sessão do app desktop não são projetos do usuário. */
-function isAppScratch(dir: string): boolean {
+export function isAppScratch(dir: string): boolean {
   return dir.includes(`${path.sep}scratch-workspaces${path.sep}`);
 }
 

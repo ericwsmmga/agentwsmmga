@@ -47,6 +47,8 @@ export interface Memory {
   agents: string[];
   /** Origem da informação: arquivo, PR, issue, conversa. */
   source: string;
+  /** Origem estruturada quando veio da captura de sessões: capture:<ferramenta>:<sessão>:<evento>. */
+  origin: string;
   created: string;
   updated: string;
   supersedes: string[];

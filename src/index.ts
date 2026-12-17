@@ -3,6 +3,7 @@ import * as os from 'os';
 
 // @ts-ignore - enquirer não publica tipos compatíveis com os imports nomeados
 import { MultiSelect, Select, Input } from 'enquirer';
+import { runCapture } from './cli/capture-commands';
 import { runContext, runMemory } from './cli/memory-commands';
 import { ALL_ENVS, ENVIRONMENTS, Environment, Scope, generate, isEnvironment } from './generate';
 import { PACKS, PACK_LABELS, Pack, SUBAGENTS, parsePacks } from './personas';
@@ -40,6 +41,7 @@ function printHelp() {
   console.log('  agentwsmmga context --agent software-dev --goal "<objetivo>"   Monta o contexto reduzido de uma persona');
   console.log('  agentwsmmga memory add|search|list|get|status|index           Registra e consulta memórias');
   console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
+  console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
   console.log('  (use --help em cada comando para ver as opções)\n');
   console.log('Descrição:');
   console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
@@ -119,6 +121,7 @@ async function main() {
   if (args[0] === 'context') return runContext(args.slice(1));
   if (args[0] === 'memory') return runMemory(args.slice(1));
   if (args[0] === 'ui') return runUi(args.slice(1));
+  if (args[0] === 'capture') return runCapture(args.slice(1));
 
   if (args.includes('--help') || args.includes('-h')) {
     printHelp();

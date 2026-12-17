@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { SessionSummary, TreeNode } from './api';
+import type { CapturedSession, SessionSummary, TreeNode } from './api';
+import { EventCounts } from './Capture';
 import { Badge, Card, NodeDetails, NODE_STATUS, PackBadge, StatusBadge, sessionLabel, shortName, shortPath, when } from './ui';
 
 const KIND_LABEL: Record<string, string> = { skill: 'skill', comando: 'comando', subagent: 'subagente' };
@@ -28,7 +29,7 @@ function NodeRow({ node, home, depth }: { node: TreeNode; home?: string; depth: 
   );
 }
 
-function SessionCard({ s, home }: { s: SessionSummary; home?: string }) {
+function SessionCard({ s, home, captured }: { s: SessionSummary; home?: string; captured?: CapturedSession }) {
   return (
     <Card className="p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2 px-2">
@@ -37,15 +38,18 @@ function SessionCard({ s, home }: { s: SessionSummary; home?: string }) {
         <span className="text-xs text-zinc-500">{shortPath(s.project, home)} · {when(s.lastActivity)}</span>
         {s.active && s.lastAction && <span className="ml-auto truncate font-mono text-xs text-zinc-400">agora: {s.lastAction}</span>}
       </div>
+      {captured && <div className="mb-2 px-2"><EventCounts counts={captured.counts} /></div>}
       <ul>{s.tree.map(n => <NodeRow key={n.id} node={n} home={home} depth={0} />)}</ul>
     </Card>
   );
 }
 
 /** Visão profissional: cada sessão (chat) com as skills que chamou e os subagentes de cada skill. */
-export function SessionTrees({ sessions, home, groupByProject = false }: { sessions: SessionSummary[]; home?: string; groupByProject?: boolean }) {
+export function SessionTrees({ sessions, home, groupByProject = false, captured }: {
+  sessions: SessionSummary[]; home?: string; groupByProject?: boolean; captured?: Map<string, CapturedSession>;
+}) {
   if (!sessions.length) return <p className="text-zinc-500">Nenhuma sessão usou o agentwsmmga no período.</p>;
-  if (!groupByProject) return <div className="space-y-3">{sessions.map(s => <SessionCard key={s.sessionId} s={s} home={home} />)}</div>;
+  if (!groupByProject) return <div className="space-y-3">{sessions.map(s => <SessionCard key={s.sessionId} s={s} home={home} captured={captured?.get(s.sessionId)} />)}</div>;
   // Agrupa mantendo a ordem: o projeto da sessão mais recente vem primeiro.
   const groups = new Map<string, SessionSummary[]>();
   sessions.forEach(s => groups.set(s.project, [...(groups.get(s.project) ?? []), s]));
@@ -57,7 +61,7 @@ export function SessionTrees({ sessions, home, groupByProject = false }: { sessi
             📁 {project === 'app:avulsas' ? 'Conversas avulsas do app' : project.split('/').pop() || project}
             <span className="font-normal text-zinc-500">{project === 'app:avulsas' ? '' : `${shortPath(project, home)} · `}{list.length} sessão(ões)</span>
           </h3>
-          {list.map(s => <SessionCard key={s.sessionId} s={s} home={home} />)}
+          {list.map(s => <SessionCard key={s.sessionId} s={s} home={home} captured={captured?.get(s.sessionId)} />)}
         </section>
       ))}
     </div>

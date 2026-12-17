@@ -152,6 +152,8 @@ Um painel em React, leve e só local, para acompanhar os agentes da sua máquina
 
 O servidor escuta só em `127.0.0.1` e recusa requisições de outros sites. Detalhes em [docs/painel.md](docs/painel.md).
 
+**Captura de sessões (opcional, desligada por padrão):** `agentwsmmga capture on` e `agentwsmmga capture install` ligam hooks no Claude Code que guardam só metadados das sessões num journal local e identificam candidatos a memória quando você pede ("lembra disso", "a partir de agora…"). Você revisa na caixa de entrada da aba Memórias; nada é aprovado sozinho e nada sai da máquina. Detalhes em [docs/captura.md](docs/captura.md).
+
 ### 5. Fluxo de Trabalho (Orquestrando a Equipe)
 
 O segredo do sucesso do ecossistema é o fluxo de trabalho imutável. Para o time gerar o melhor resultado possível, orquestre a chamada desses agentes na ordem certa:

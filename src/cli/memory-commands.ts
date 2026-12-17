@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { buildContext, renderContextMarkdown, scoreMemories, tokenize } from '../context/engine';
 import { PACKS, Pack, toPack } from '../packs';
-import { addMemory, findMemory, loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
+import { recordMemoryEvent } from '../capture/journal';
+import { addMemory, findMemory, findSimilar, loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
 import {
   MEMORY_STATUSES, MEMORY_TYPES, MemoryStatus, MemoryType,
   TYPE_LABELS, isMemoryStatus, isMemoryType
@@ -69,6 +70,7 @@ Comandos:
             --body <texto> | --body-file <arquivo>
             [--pack ${PACKS.join('|')}|shared] [--status proposed|approved] [--tags a,b]
             [--agents software-dev,games-gd] [--source <origem>] [--supersedes <id,...>] [--global]
+            [--allow-duplicate]  (por padrão recusa conteúdo igual a uma memória ativa)
             Sem --pack: game-design e tuning vão para o pack games; os outros tipos ficam compartilhados.
   search    Busca por palavras-chave: memory search <palavras> [--pack] [--type] [--status] [--include-inactive]
   list      Lista memórias: [--pack] [--type] [--status] [--include-inactive]
@@ -120,7 +122,7 @@ function summaryLine(m: { id: string; type: MemoryType; status: MemoryStatus; ti
 
 export function runMemory(args: string[]) {
   const [command, ...rest] = args;
-  const parsed = parseArgs(rest, ['include-inactive', 'global', 'help']);
+  const parsed = parseArgs(rest, ['include-inactive', 'global', 'allow-duplicate', 'help']);
   if (!command || command === 'help' || command === '--help' || parsed.booleans.has('help')) return printMemoryHelp();
 
   const repo = resolveRepo(parsed.flags.repo);
@@ -145,10 +147,16 @@ export function runMemory(args: string[]) {
         agents: splitList(parsed.flags.agents),
         source: parsed.flags.source,
         supersedes: splitList(parsed.flags.supersedes),
-        scope: parsed.booleans.has('global') ? 'global' : 'repo'
+        scope: parsed.booleans.has('global') ? 'global' : 'repo',
+        allowDuplicate: parsed.booleans.has('allow-duplicate')
       });
+      recordMemoryEvent('memory.proposed', memory, repo.root);
       if (json) return console.log(JSON.stringify(memory, null, 2));
       console.log(`Memória registrada: ${memory.id}\nArquivo: ${memory.file}`);
+      const similar = findSimilar(loadMemories(repo).memories.filter(m => m.id !== memory.id), memory.title, memory.body);
+      if (similar.length) {
+        console.log(`Atenção: parecida com ${similar.slice(0, 3).map(s => s.memory.id).join(', ')}. Se ela substitui alguma, registre de novo com --supersedes <id>.`);
+      }
       if (memory.status === 'proposed') {
         console.log('Status: proposed. Depois da aprovação do usuário, rode: agentwsmmga memory status ' + memory.id + ' approved');
       }
@@ -217,6 +225,7 @@ export function runMemory(args: string[]) {
         throw new Error(`Uso: agentwsmmga memory status <id> <${MEMORY_STATUSES.join('|')}> [--by <id>]`);
       }
       const memory = setMemoryStatus(repo, id, status, parsed.flags.by);
+      recordMemoryEvent('memory.decided', memory, repo.root);
       console.log(`Memória ${memory.id} agora está como ${memory.status}.`);
       return;
     }

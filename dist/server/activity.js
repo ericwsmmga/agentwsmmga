@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.APP_SCRATCH_PROJECT = void 0;
 exports.projectRoot = projectRoot;
 exports.summarizeProjects = summarizeProjects;
+exports.isAppScratch = isAppScratch;
 exports.describeToolUse = describeToolUse;
 exports.buildTree = buildTree;
 exports.readActivity = readActivity;
@@ -87,11 +88,20 @@ function eventsFromLine(line) {
 /** Projeto das conversas abertas fora de um projeto (pastas temporárias do app desktop). */
 exports.APP_SCRATCH_PROJECT = 'app:avulsas';
 const APP_SCRATCH_NAME = 'Conversas avulsas do app';
-/** Uma worktree do Claude Code (<projeto>/.claude/worktrees/<nome>) conta como o próprio projeto. */
+/**
+ * Uma worktree do Claude Code (<projeto>/.claude/worktrees/<nome>) conta como o próprio projeto,
+ * e um symlink (ex.: ~/Development/app -> software/app) vira o caminho real, para não duplicar projetos.
+ */
 function projectRoot(dir) {
     const marker = `${path.sep}.claude${path.sep}worktrees${path.sep}`;
     const index = dir.indexOf(marker);
-    return index >= 0 ? dir.slice(0, index) : dir;
+    const root = index >= 0 ? dir.slice(0, index) : dir;
+    try {
+        return fs.realpathSync(root);
+    }
+    catch {
+        return root;
+    }
 }
 function countWorking(nodes) {
     return nodes.reduce((n, node) => n + Number(node.status === 'trabalhando') + countWorking(node.children), 0);

@@ -2,7 +2,12 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
 import { ALL_ENVS, Scope, generate, isEnvironment, uninstall } from '../generate';
-import { loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
+import { importTranscripts } from '../capture/adapters/claude-code';
+import { readGlobalCapture, writeGlobalCapture } from '../capture/config';
+import { discardCandidate, listCandidates, promoteCandidate } from '../capture/inbox';
+import { hooksStatus, installHooks, uninstallHooks } from '../capture/install';
+import { captureDir, readErrors, readSessions, recordMemoryEvent } from '../capture/journal';
+import { DuplicateMemoryError, findSimilar, loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
 import { MEMORY_STATUSES, MEMORY_TYPES, TYPE_LABELS, isMemoryStatus } from '../memory/types';
 import { PACKS, isPack } from '../packs';
 import { PACK_LABELS, buildAgents } from '../personas';
@@ -163,6 +168,7 @@ export function createApp(options: AppOptions) {
       if (!isMemoryStatus(String(body.status))) throw new HttpError(400, `Status inválido. Use: ${MEMORY_STATUSES.join(', ')}`);
       const repo = resolveRepo(existingDir(body.repo, 'repo'));
       const memory = setMemoryStatus(repo, String(body.id ?? ''), body.status, body.by || undefined);
+      recordMemoryEvent('memory.decided', memory, repo.root);
       return send(res, 200, { id: memory.id, status: memory.status });
     }
 
@@ -207,6 +213,92 @@ export function createApp(options: AppOptions) {
         legacyOnly: body.legacyOnly === true
       });
       return send(res, 200, { removed });
+    }
+
+    /* ---------- captura de sessões ---------- */
+
+    if (method === 'GET' && url.pathname === '/api/capture') {
+      const projects = await knownProjects();
+      return send(res, 200, {
+        settings: readGlobalCapture(),
+        journal: captureDir(),
+        hooks: [
+          hooksStatus({ scope: 'global', home: options.home }),
+          ...projects.filter(p => p !== options.home).map(dir => hooksStatus({ scope: 'project', dir }))
+        ],
+        sessions: readSessions({ days: 7, maxEvents: 0 }).length,
+        pending: listCandidates('pending').length,
+        errors: readErrors(20)
+      });
+    }
+
+    if (method === 'POST' && url.pathname === '/api/capture/settings') {
+      const body = await readJson(req);
+      const patch: { enabled?: boolean; excerpts?: boolean } = {};
+      if (typeof body.enabled === 'boolean') patch.enabled = body.enabled;
+      if (typeof body.excerpts === 'boolean') patch.excerpts = body.excerpts;
+      if (!Object.keys(patch).length) throw new HttpError(400, 'Envie enabled e/ou excerpts (true ou false).');
+      return send(res, 200, writeGlobalCapture(patch));
+    }
+
+    if (method === 'POST' && url.pathname === '/api/capture/hooks') {
+      const body = await readJson(req);
+      const scope = body.scope === 'global' ? 'global' : 'project';
+      const target = { scope, dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined, home: options.home } as const;
+      if (body.action === 'install') return send(res, 200, installHooks(target));
+      if (body.action === 'uninstall') return send(res, 200, uninstallHooks(target));
+      throw new HttpError(400, 'action deve ser install ou uninstall.');
+    }
+
+    if (method === 'POST' && url.pathname === '/api/capture/import') {
+      const body = await readJson(req);
+      if (!readGlobalCapture().enabled) throw new HttpError(409, 'A captura está desligada.');
+      const days = Math.min(Math.max(Number(body.days ?? 7) || 7, 1), 90);
+      return send(res, 200, await importTranscripts({ claudeHome: options.claudeHome, days }));
+    }
+
+    if (method === 'GET' && url.pathname === '/api/capture/sessions') {
+      const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 7) || 7, 1), 90);
+      return send(res, 200, readSessions({ days, maxEvents: 100 }));
+    }
+
+    if (method === 'GET' && url.pathname === '/api/capture/inbox') {
+      const list = listCandidates(url.searchParams.get('all') ? undefined : 'pending');
+      const cache = new Map<string, ReturnType<typeof loadMemories>['memories']>();
+      return send(res, 200, list.map(c => {
+        let memories = cache.get(c.project);
+        if (!memories) {
+          memories = path.isAbsolute(c.project) && fs.existsSync(c.project) ? loadMemories(resolveRepo(c.project)).memories : [];
+          cache.set(c.project, memories);
+        }
+        const similar = c.status === 'pending'
+          ? findSimilar(memories, c.title, c.body, 0.4).slice(0, 3).map(s => ({ id: s.memory.id, title: s.memory.title, status: s.memory.status, score: Math.round(s.score * 100) }))
+          : [];
+        return { ...c, projectExists: memories.length > 0 || (path.isAbsolute(c.project) && fs.existsSync(c.project)), similar };
+      }));
+    }
+
+    if (method === 'POST' && url.pathname === '/api/capture/inbox/promote') {
+      const body = await readJson(req);
+      const scope = body.scope === 'global' ? 'global' : body.scope === 'repo' ? 'repo' : undefined;
+      try {
+        const { memory } = promoteCandidate(String(body.id ?? ''), {
+          type: body.type ? String(body.type) : undefined,
+          title: body.title ? String(body.title).slice(0, 200) : undefined,
+          body: body.body ? String(body.body).slice(0, 4000) : undefined,
+          scope,
+          allowDuplicate: body.allowDuplicate === true
+        });
+        return send(res, 200, { id: memory.id, status: memory.status, scope: memory.scope, file: memory.file });
+      } catch (err) {
+        if (err instanceof DuplicateMemoryError) throw new HttpError(409, err.message);
+        throw err;
+      }
+    }
+
+    if (method === 'POST' && url.pathname === '/api/capture/inbox/discard') {
+      const body = await readJson(req);
+      return send(res, 200, discardCandidate(String(body.id ?? '')));
     }
 
     throw new HttpError(404, 'Rota não encontrada.');

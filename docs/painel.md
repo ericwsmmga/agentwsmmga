@@ -58,6 +58,10 @@ De onde vem cada dado:
 
 Status: um subagente está **trabalhando** se não terminou e o log dele mudou nos últimos 10 minutos, e **parado** se não terminou e o log está parado há mais tempo. A skill mais recente de uma sessão ativa conta como trabalhando se foi chamada na última hora ou tem subagente rodando.
 
+## Captura de sessões
+
+O botão **Captura** no cabeçalho liga e desliga a captura, instala os hooks e mostra as falhas. Com ela ligada, a visão profissional da Atividade mostra os eventos de cada sessão, a aba Memórias ganha a **Caixa de entrada** e a aba Agentes mostra os hooks de cada local. Detalhes em [captura.md](captura.md).
+
 ## Segurança
 
 - Escuta só em `127.0.0.1`.
