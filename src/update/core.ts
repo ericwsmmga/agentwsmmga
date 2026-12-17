@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Environment, Scope, generate } from '../generate';
+import { Environment, Scope, baseDirFor, generate, skillRootFor } from '../generate';
 import { globalBaseDir } from '../memory/store';
 import { Pack, toPack } from '../packs';
 import { scanInstalled } from '../server/scan';
@@ -75,6 +75,34 @@ export function findInstallations(home: string, projects: string[]): Installatio
     name: mostCommon(contexts.map(c => c.name)),
     tone: mostCommon(contexts.map(c => c.tone))
   }));
+}
+
+/**
+ * Ambientes de uma instalação agrupados pela pasta de skills: os que dividem a mesma pasta saem juntos
+ * ("antigravity/codex" no projeto, onde os dois usam .agents/skills), porque não dá para saber qual deles foi escolhido.
+ */
+export function envGroups(i: Installation, home: string): string[] {
+  const base = baseDirFor(i.scope, i.location, home);
+  const byRoot = new Map<string, Environment[]>();
+  for (const env of i.envs) {
+    const root = skillRootFor(env, i.scope, base);
+    byRoot.set(root, [...(byRoot.get(root) ?? []), env]);
+  }
+  return [...byRoot.values()].map(envs => envs.sort().join('/'));
+}
+
+/** Instalações de projeto que existem nos projetos conhecidos mas ficaram fora da lista do update. */
+export function leftOutProjects(home: string, included: string[], known: string[]): Installation[] {
+  const real = (p: string) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  const inside = new Set(included.map(real));
+  const others = [...new Set(known.map(real))].filter(p => !inside.has(p) && p !== real(home));
+  return findInstallations(home, others).filter(i => i.scope === 'project');
 }
 
 /** Todos os arquivos do agentwsmmga (skills e subagentes, nomes antigos inclusive) nas pastas informadas. */

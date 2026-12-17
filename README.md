@@ -85,7 +85,7 @@ agentwsmmga update --skills-only    # não atualiza a CLI; só gera as skills de
 agentwsmmga update --rollback       # volta as skills ao último backup
 agentwsmmga update --yes            # sem perguntas (scripts e agentes que já pediram o ok)
 ```
-O global entra sempre; projetos entram pela pasta atual ou por `--dir pasta1,pasta2`. Para atualizar só a CLI à mão:
+O global entra sempre; projetos entram pela pasta atual ou por `--dir pasta1,pasta2`. Se algum projeto que você usou nos últimos 30 dias (pelos logs do Claude Code, os mesmos do painel) tiver skills do agentwsmmga e ficar de fora, o update avisa e mostra o `--dir` para incluir. No projeto, Codex e Antigravity aparecem juntos (`antigravity/codex`) porque usam a mesma pasta `.agents/skills`. Para atualizar só a CLI à mão:
 ```bash
 npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main
 ```

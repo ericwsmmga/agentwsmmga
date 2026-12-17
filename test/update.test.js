@@ -7,9 +7,12 @@ const path = require('path');
 const { generate } = require('../dist/generate');
 const {
   readUserContext, findInstallations, updateSkills, rollback, createBackup, listBackups, pruneBackups,
-  compareVersions, changelogSince
+  compareVersions, changelogSince, envGroups, leftOutProjects
 } = require('../dist/update/core');
-const { runUpdate, tarballFor } = require('../dist/cli/update-commands');
+const { runUpdate, tarballFor, releaseVersion, npmInvocation } = require('../dist/cli/update-commands');
+
+/** Sem logs reais do Claude Code nos testes. */
+const noLogs = { knownProjects: async () => [] };
 
 let base;
 let home;
@@ -145,7 +148,7 @@ test('agentwsmmga update --check e --skills-only --yes sem rede', async () => {
   process.chdir(project);
   try {
     out = [];
-    await runUpdate(['--check', '--skills-only', '--format', 'json'], '1.10.1');
+    await runUpdate(['--check', '--skills-only', '--format', 'json'], '1.10.1', noLogs);
     const check = JSON.parse(out.join('\n'));
     assert.equal(check.current, '1.10.1');
     assert.equal(check.installations.length, 3);
@@ -153,13 +156,13 @@ test('agentwsmmga update --check e --skills-only --yes sem rede', async () => {
     const gd = skill(home, 'agent-wsmmga-games-gd');
     fs.writeFileSync(gd, read(gd) + '\nlixo\n');
     out = [];
-    await runUpdate(['--skills-only', '--yes', '--format', 'json'], '1.10.1');
+    await runUpdate(['--skills-only', '--yes', '--format', 'json'], '1.10.1', noLogs);
     const report = JSON.parse(out.join('\n'));
     assert.deepEqual(report.changed.map(f => fs.realpathSync(f)), [fs.realpathSync(gd)]);
     assert.doesNotMatch(read(gd), /lixo/);
 
     out = [];
-    await runUpdate(['--rollback'], '1.10.1');
+    await runUpdate(['--rollback'], '1.10.1', noLogs);
     assert.match(out.join('\n'), /Backup restaurado/);
     assert.match(read(gd), /lixo/);
   } finally {
@@ -185,7 +188,9 @@ function fakeDeps(calls, { installStatus = 0 } = {}) {
       calls.push({ command, args, stdio });
       return { status: command === 'npm' ? installStatus : 0 };
     },
-    installedBin: () => '/global/agentwsmmga/dist/index.js'
+    installedBin: () => '/global/agentwsmmga/dist/index.js',
+    knownProjects: async () => [],
+    platform: 'darwin'
   };
 }
 
@@ -228,4 +233,72 @@ test('instalação que falha devolve o comando para rodar à mão, sem gerar ski
   assert.equal(res.ok, false);
   assert.match(res.message, /refs\/tags\/v1\.11\.0/);
   assert.equal(process.exitCode, 1);
+});
+
+test('envGroups junta os ambientes que dividem a mesma pasta de skills', () => {
+  const proj = { scope: 'project', location: project, pack: 'software', envs: ['antigravity', 'claude-code', 'codex'] };
+  assert.deepEqual(envGroups(proj, home).sort(), ['antigravity/codex', 'claude-code']);
+  // No global, Codex (~/.agents) e Antigravity (~/.gemini/antigravity) ficam em pastas diferentes.
+  const glob = { scope: 'global', location: home, pack: 'software', envs: ['antigravity', 'codex'] };
+  assert.deepEqual(envGroups(glob, home).sort(), ['antigravity', 'codex']);
+});
+
+test('leftOutProjects aponta projetos conhecidos com skills que o update não vai tocar', () => {
+  seed();
+  const outro = path.join(base, 'outro');
+  const semSkills = path.join(base, 'vazio');
+  fs.mkdirSync(semSkills);
+  generate({ envs: ['claude-code'], scope: 'project', packs: ['games'], name: 'Eric', tone: 'direto', dir: outro, home });
+  const left = leftOutProjects(home, [project], [project, outro, semSkills, home, path.join(base, 'sumiu')]);
+  assert.deepEqual(left.map(i => fs.realpathSync(i.location)), [fs.realpathSync(outro)]);
+  assert.equal(left[0].pack, 'games');
+  assert.deepEqual(leftOutProjects(home, [project, outro], [outro]), []);
+});
+
+test('update avisa os projetos que ficaram de fora, no texto e no JSON do --check', async () => {
+  process.env.HOME = home;
+  seed();
+  const outro = path.join(base, 'outro');
+  generate({ envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir: outro, home });
+  const cwd = process.cwd();
+  process.chdir(home);
+  try {
+    const deps = { knownProjects: async () => [outro] };
+    out = [];
+    await runUpdate(['--check', '--skills-only', '--format', 'json'], '1.11.0', deps);
+    const check = JSON.parse(out.join('\n'));
+    assert.equal(check.leftOut.length, 1);
+    assert.ok(check.installations.every(i => i.scope === 'global'));
+
+    out = [];
+    await runUpdate(['--check', '--skills-only'], '1.11.0', deps);
+    assert.match(out.join('\n'), /1 projeto\(s\) com skills do agentwsmmga ficaram de fora/);
+    assert.match(out.join('\n'), /--dir "/);
+  } finally {
+    process.chdir(cwd);
+  }
+});
+
+test('Windows usa npm.cmd com shell, e só versões x.y.z chegam até ele', async () => {
+  assert.deepEqual(npmInvocation('win32'), { command: 'npm.cmd', shell: true });
+  assert.deepEqual(npmInvocation('darwin'), { command: 'npm', shell: false });
+  assert.equal(releaseVersion({ tag_name: 'v1.11.0' }), '1.11.0');
+  assert.equal(releaseVersion({ tag_name: '1.2.3' }), '1.2.3');
+  for (const bad of ['v1.11.0 & calc', 'v1.11', 'latest', undefined]) assert.equal(releaseVersion({ tag_name: bad }), undefined);
+
+  process.env.HOME = home;
+  seed();
+  const calls = [];
+  out = [];
+  const deps = {
+    fetchLatest: async () => ({ version: '1.12.0' }),
+    run: (command, args, stdio, shell) => { calls.push({ command, shell }); return { status: 0 }; },
+    installedBin: () => 'C:\\npm\\agentwsmmga\\dist\\index.js',
+    knownProjects: async () => [],
+    platform: 'win32'
+  };
+  await runUpdate(['--yes', '--format', 'json'], '1.11.0', deps);
+  assert.deepEqual(calls[0], { command: 'npm.cmd', shell: true });
+  assert.equal(calls[1].command, process.execPath);
+  assert.ok(!calls[1].shell, 'o binário novo roda sem shell');
 });
