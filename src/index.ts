@@ -8,6 +8,7 @@ import { runContext, runMemory } from './cli/memory-commands';
 import { ALL_ENVS, ENVIRONMENTS, Environment, Scope, generate, isEnvironment } from './generate';
 import { PACKS, PACK_LABELS, Pack, SUBAGENTS, parsePacks } from './personas';
 import { runUi } from './server/command';
+import { runUpdate } from './cli/update-commands';
 
 export { buildAgents, parsePacks } from './personas';
 
@@ -42,6 +43,7 @@ function printHelp() {
   console.log('  agentwsmmga memory add|search|list|get|status|index           Registra e consulta memórias');
   console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
   console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
+  console.log('  agentwsmmga update [--check] [--skills-only] [--rollback]       Atualiza a CLI e gera as skills de novo');
   console.log('  (use --help em cada comando para ver as opções)\n');
   console.log('Descrição:');
   console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
@@ -96,7 +98,7 @@ async function checkVersion(version: string) {
       const data: any = await response.json();
       if (data.tag_name && data.tag_name !== 'v' + version) {
         console.log('🚀 Nova versão disponível: ' + data.tag_name + '!');
-        console.log('Para atualizar, rode: npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main');
+        console.log('Para atualizar a CLI e as skills, rode: agentwsmmga update');
         console.log('Veja o changelog completo em: ' + data.html_url);
       } else {
         console.log('✅ Você já está usando a versão mais recente.');
@@ -122,6 +124,7 @@ async function main() {
   if (args[0] === 'memory') return runMemory(args.slice(1));
   if (args[0] === 'ui') return runUi(args.slice(1));
   if (args[0] === 'capture') return runCapture(args.slice(1));
+  if (args[0] === 'update') return runUpdate(args.slice(1), pkg.version);
 
   if (args.includes('--help') || args.includes('-h')) {
     printHelp();

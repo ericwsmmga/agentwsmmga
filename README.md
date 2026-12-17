@@ -73,16 +73,24 @@ agentwsmmga
 > Use a URL do tarball (e não `git+https://`): no npm 11 a instalação global via `git+` pode criar um link para uma pasta temporária, que é apagada e deixa o comando `agentwsmmga` quebrado.
 
 ### ♻️ Atualizando a CLI
-Se você usou a instalação global e quer atualizar para a última versão disponível no GitHub:
+Um comando atualiza a CLI pelo GitHub e gera as skills de novo, mantendo o nome, o tom, os packs e os ambientes de cada instalação (lidos das próprias skills, então um pack não pega o nome do outro):
+```bash
+agentwsmmga update
+```
+Ele mostra a versão nova e as novidades do CHANGELOG e **pergunta antes** de instalar. Instala a tag da versão que você aprovou (não o que estiver no `main`). Antes de mexer nas skills, faz backup em `~/.agentwsmmga/backups/` (os 5 mais recentes; se nada mudar, o backup é descartado) e, no fim, lista o que foi alterado, criado e removido.
+
+```bash
+agentwsmmga update --check          # só mostra versões, novidades e instalações encontradas
+agentwsmmga update --skills-only    # não atualiza a CLI; só gera as skills de novo
+agentwsmmga update --rollback       # volta as skills ao último backup
+agentwsmmga update --yes            # sem perguntas (scripts e agentes que já pediram o ok)
+```
+O global entra sempre; projetos entram pela pasta atual ou por `--dir pasta1,pasta2`. Para atualizar só a CLI à mão:
 ```bash
 npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main
 ```
-Ou apenas use `agentwsmmga -v` para que o próprio CLI verifique se há atualizações!
 
-Depois de atualizar, gere as skills de novo para receber as personas e os textos novos (no exemplo, os dois packs no escopo global). Skills com nomes antigos são trocadas na mesma hora:
-```bash
-agentwsmmga --env claude-code --scope global --pack software,games --name "Seu Nome" --tone direto
-```
+> Quem mantém este repositório tem a skill `agentwsmmga-maintainer` (em `.claude/skills/`, só neste repo): testa o build, sobe o painel numa porta livre, compara o `dist` com a instalação global e chama o `update`.
 
 ### 🗑️ Removendo a CLI (Instalação Global)
 Caso não queira mais utilizar a ferramenta instalada globalmente, basta rodar:

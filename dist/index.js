@@ -43,6 +43,7 @@ const memory_commands_1 = require("./cli/memory-commands");
 const generate_1 = require("./generate");
 const personas_1 = require("./personas");
 const command_1 = require("./server/command");
+const update_commands_1 = require("./cli/update-commands");
 var personas_2 = require("./personas");
 Object.defineProperty(exports, "buildAgents", { enumerable: true, get: function () { return personas_2.buildAgents; } });
 Object.defineProperty(exports, "parsePacks", { enumerable: true, get: function () { return personas_2.parsePacks; } });
@@ -67,6 +68,7 @@ function printHelp() {
     console.log('  agentwsmmga memory add|search|list|get|status|index           Registra e consulta memórias');
     console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
     console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
+    console.log('  agentwsmmga update [--check] [--skills-only] [--rollback]       Atualiza a CLI e gera as skills de novo');
     console.log('  (use --help em cada comando para ver as opções)\n');
     console.log('Descrição:');
     console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
@@ -119,7 +121,7 @@ async function checkVersion(version) {
             const data = await response.json();
             if (data.tag_name && data.tag_name !== 'v' + version) {
                 console.log('🚀 Nova versão disponível: ' + data.tag_name + '!');
-                console.log('Para atualizar, rode: npm install -g https://codeload.github.com/ericwsmmga/agentwsmmga/tar.gz/refs/heads/main');
+                console.log('Para atualizar a CLI e as skills, rode: agentwsmmga update');
                 console.log('Veja o changelog completo em: ' + data.html_url);
             }
             else {
@@ -149,6 +151,8 @@ async function main() {
         return (0, command_1.runUi)(args.slice(1));
     if (args[0] === 'capture')
         return (0, capture_commands_1.runCapture)(args.slice(1));
+    if (args[0] === 'update')
+        return (0, update_commands_1.runUpdate)(args.slice(1), pkg.version);
     if (args.includes('--help') || args.includes('-h')) {
         printHelp();
         return;
