@@ -1,3 +1,10 @@
+# [1.10.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.9.0...v1.10.0) (2026-12-17)
+
+
+### Features
+
+* captura de sessões com caixa de entrada de memórias ([cc893d4](https://github.com/ericwsmmga/agentwsmmga/commit/cc893d46ee343f22c3be77d8613f0ada59f472f6))
+
 # [1.9.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.8.0...v1.9.0) (2026-12-16)
 
 
