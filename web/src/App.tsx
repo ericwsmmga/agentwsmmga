@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, GeneratePreset, InstalledAgent, Memory, Meta, Project, api } from './api';
+import { Activity, CaptureStatus, CapturedSession, GeneratePreset, InstalledAgent, Memory, Meta, Project, api } from './api';
+import { CaptureChip, CapturedSessions, HookControls, InboxCard, useCapture } from './Capture';
 import { Room } from './Room';
 import { SessionTrees } from './SessionTrees';
 import { Badge, Card, PackBadge, shortPath, when } from './ui';
@@ -59,6 +60,7 @@ function ProjectPicker({ data, value, onChange, home }: { data: Activity; value:
 function ActivityTab({ meta, project, setProject }: { meta: Meta; project: string; setProject: (p: string) => void }) {
   const [days, setDays] = useState(7);
   const [raw, setData] = useState<Activity | null>(null);
+  const [captured, setCaptured] = useState<CapturedSession[]>([]);
   const [error, setError] = useState('');
   const [view, setView] = useState<'sala' | 'profissional'>(() => (localStorage.getItem('wsmmga-view') === 'profissional' ? 'profissional' : 'sala'));
   const [roomScope, setRoomScope] = useState<'agora' | 'hora' | 'periodo'>('hora');
@@ -70,6 +72,7 @@ function ActivityTab({ meta, project, setProject }: { meta: Meta; project: strin
 
   const load = useCallback(() => {
     api.activity(days).then(d => { setData(d); setError(''); }).catch(e => setError(e.message));
+    api.captureSessions(days).then(setCaptured).catch(() => setCaptured([]));
   }, [days]);
 
   useEffect(() => {
@@ -165,7 +168,11 @@ function ActivityTab({ meta, project, setProject }: { meta: Meta; project: strin
       </div>
 
       {data && view === 'sala' && <Room sessions={roomSessions} home={meta.home} title={project ? raw?.byProject.find(p => p.project === project)?.name : 'Todos os projetos'} />}
-      {data && view === 'profissional' && <SessionTrees sessions={data.sessions} home={meta.home} groupByProject={!project} />}
+      {data && view === 'profissional' && (
+        <SessionTrees sessions={data.sessions} home={meta.home} groupByProject={!project}
+          captured={new Map(captured.map(c => [c.session, c]))} />
+      )}
+      {view === 'profissional' && <CapturedSessions sessions={captured.filter(c => !project || c.project === project)} home={meta.home} />}
 
       {view === 'profissional' && <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">
@@ -200,7 +207,9 @@ interface AgentGroup {
   list: InstalledAgent[];
 }
 
-function AgentsTab({ meta, onReinstall }: { meta: Meta; onReinstall: (preset: GeneratePreset) => void }) {
+function AgentsTab({ meta, onReinstall, capture, reloadCapture }: {
+  meta: Meta; onReinstall: (preset: GeneratePreset) => void; capture: CaptureStatus | null; reloadCapture: () => void;
+}) {
   const [agents, setAgents] = useState<InstalledAgent[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -262,6 +271,15 @@ function AgentsTab({ meta, onReinstall }: { meta: Meta; onReinstall: (preset: Ge
 
   const button = 'rounded-md px-2.5 py-1 text-xs font-medium disabled:opacity-40';
 
+  const hookOf = (g: AgentGroup) => capture?.hooks.find(h => h.scope === g.scope && (g.scope === 'global' || h.location === g.location));
+  const hookAction = (g: AgentGroup, action: 'install' | 'uninstall') => {
+    setBusy(`hooks:${g.key}`); setError(''); setNotice('');
+    api.captureHooks({ action, ...target(g) })
+      .then(r => setNotice(`${action === 'install' ? 'Hooks da captura instalados em' : 'Hooks da captura removidos de'} ${r.file}. Abra uma nova sessão do Claude Code.`))
+      .catch(e => setError(e.message))
+      .finally(() => { setBusy(''); reloadCapture(); });
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -297,6 +315,9 @@ function AgentsTab({ meta, onReinstall }: { meta: Meta; onReinstall: (preset: Ge
               </button>
             </div>
           </div>
+          {g.list.some(a => a.envs.includes('claude-code')) && (
+            <HookControls hook={hookOf(g)} busy={!!busy} onAction={action => hookAction(g, action)} />
+          )}
           <div className="grid gap-2 md:grid-cols-2">
             {g.list.map(a => (
               <div key={a.file} className={`rounded-lg border p-3 ${a.legacy ? 'border-amber-800/60' : 'border-zinc-800'}`}>
@@ -319,7 +340,7 @@ function AgentsTab({ meta, onReinstall }: { meta: Meta; onReinstall: (preset: Ge
 
 /* ---------- Memórias ---------- */
 
-function MemoriesTab({ meta, projects, project }: { meta: Meta; projects: Project[]; project: string }) {
+function MemoriesTab({ meta, projects, project, onInboxChange }: { meta: Meta; projects: Project[]; project: string; onInboxChange: () => void }) {
   const [repo, setRepo] = useState(project && project !== 'app:avulsas' ? project : meta.defaultProject);
   const [memories, setMemories] = useState<Memory[] | null>(null);
   const [error, setError] = useState('');
@@ -366,6 +387,7 @@ function MemoriesTab({ meta, projects, project }: { meta: Meta; projects: Projec
         </select>
       </div>
       <ErrorBox error={error} />
+      <InboxCard meta={meta} onChange={() => { load(); onInboxChange(); }} />
       {proposed > 0 && <p className="text-sm text-amber-300">{proposed} proposta(s) aguardando sua decisão.</p>}
 
       <div className="space-y-2">
@@ -375,6 +397,7 @@ function MemoriesTab({ meta, projects, project }: { meta: Meta; projects: Projec
               <Badge className={STATUS_COLOR[m.status]}>{STATUS_LABEL[m.status]}</Badge>
               <PackBadge pack={m.pack} />
               <span className="font-medium">{m.title}</span>
+              {m.origin?.startsWith('capture:') && <Badge className="bg-sky-500/15 text-sky-300 ring-sky-500/30" >capturada</Badge>}
               <span className="text-xs text-zinc-500">{typeLabel[m.type]} · {m.scope} · {m.updated}</span>
             </button>
             {open === m.id && (
@@ -495,6 +518,7 @@ export function App() {
     localStorage.setItem('wsmmga-project', next);
   };
   const [preset, setPreset] = useState<GeneratePreset>();
+  const capture = useCapture();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [error, setError] = useState('');
@@ -511,17 +535,20 @@ export function App() {
           <h1 className="text-2xl font-semibold tracking-tight">agentwsmmga</h1>
           <p className="text-sm text-zinc-400">Painel local dos agentes {meta && `· v${meta.version}`}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <CaptureChip status={capture.status} reload={capture.reload} onInbox={() => { setPreset(undefined); setTab('memorias'); }} />
         <nav className="flex flex-wrap gap-1 rounded-lg bg-zinc-900 p-1">
           {TABS.map(t => (
             <button key={t.id} onClick={() => { setPreset(undefined); setTab(t.id); }}
               className={`rounded-md px-3 py-1.5 text-sm ${tab === t.id ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-300 hover:bg-zinc-800'}`}>{t.label}</button>
           ))}
         </nav>
+        </div>
       </header>
       <ErrorBox error={error} />
       {meta && tab === 'atividade' && <ActivityTab meta={meta} project={project} setProject={setProject} />}
-      {meta && tab === 'agentes' && <AgentsTab meta={meta} onReinstall={p => { setPreset(p); setTab('gerar'); }} />}
-      {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} project={project} />}
+      {meta && tab === 'agentes' && <AgentsTab meta={meta} capture={capture.status} reloadCapture={capture.reload} onReinstall={p => { setPreset(p); setTab('gerar'); }} />}
+      {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} project={project} onInboxChange={capture.reload} />}
       {meta && tab === 'gerar' && <GenerateTab key={preset ? `${preset.scope}:${preset.dir}` : 'novo'} meta={meta} projects={projects} preset={preset} />}
     </div>
   );

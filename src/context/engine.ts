@@ -46,6 +46,11 @@ export interface SearchOptions {
   focusTags?: string[];
   /** Exige pelo menos um termo encontrado (exceto em preferências). */
   requireMatch?: boolean;
+  /**
+   * Deixa de fora as propostas que vieram da captura de sessões: trecho de conversa só vira contexto
+   * de agente depois que o usuário aprova.
+   */
+  excludeCapturedProposals?: boolean;
 }
 
 const STATUS_RANK: Record<MemoryStatus, number> = {
@@ -75,6 +80,7 @@ export function scoreMemories(memories: Memory[], terms: string[], options: Sear
   for (const memory of memories) {
     if (options.types && !options.types.includes(memory.type)) continue;
     if (statuses && !statuses.includes(memory.status)) continue;
+    if (options.excludeCapturedProposals && memory.status === 'proposed' && memory.origin?.startsWith('capture:')) continue;
     if (agent && memory.agents.length > 0 && !memory.agents.includes(agent)) continue;
     if (options.pack && memory.pack && memory.pack !== options.pack) continue;
 
@@ -190,7 +196,8 @@ export function buildContext(request: ContextRequest): ContextResult {
     pack: request.pack ?? profile.pack,
     focusTags: profile.focusTags,
     includeInactive: request.includeInactive,
-    requireMatch: terms.length > 0
+    requireMatch: terms.length > 0,
+    excludeCapturedProposals: true
   });
 
   const items: ContextItem[] = [];

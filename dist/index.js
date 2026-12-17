@@ -38,6 +38,7 @@ exports.parsePacks = exports.buildAgents = void 0;
 const os = __importStar(require("os"));
 // @ts-ignore - enquirer não publica tipos compatíveis com os imports nomeados
 const enquirer_1 = require("enquirer");
+const capture_commands_1 = require("./cli/capture-commands");
 const memory_commands_1 = require("./cli/memory-commands");
 const generate_1 = require("./generate");
 const personas_1 = require("./personas");
@@ -65,6 +66,7 @@ function printHelp() {
     console.log('  agentwsmmga context --agent software-dev --goal "<objetivo>"   Monta o contexto reduzido de uma persona');
     console.log('  agentwsmmga memory add|search|list|get|status|index           Registra e consulta memórias');
     console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
+    console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
     console.log('  (use --help em cada comando para ver as opções)\n');
     console.log('Descrição:');
     console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
@@ -145,6 +147,8 @@ async function main() {
         return (0, memory_commands_1.runMemory)(args.slice(1));
     if (args[0] === 'ui')
         return (0, command_1.runUi)(args.slice(1));
+    if (args[0] === 'capture')
+        return (0, capture_commands_1.runCapture)(args.slice(1));
     if (args.includes('--help') || args.includes('-h')) {
         printHelp();
         return;

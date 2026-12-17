@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.INDEX_FILE = exports.MEMORY_DIR = void 0;
+exports.INDEX_FILE = exports.DuplicateMemoryError = exports.MEMORY_DIR = void 0;
 exports.globalBaseDir = globalBaseDir;
 exports.globalMemoryDir = globalMemoryDir;
 exports.repoMemoryDir = repoMemoryDir;
@@ -41,6 +41,8 @@ exports.resolveRepo = resolveRepo;
 exports.parseMemoryFile = parseMemoryFile;
 exports.loadMemories = loadMemories;
 exports.findMemory = findMemory;
+exports.memoryFingerprint = memoryFingerprint;
+exports.findSimilar = findSimilar;
 exports.addMemory = addMemory;
 exports.setMemoryStatus = setMemoryStatus;
 exports.renderIndex = renderIndex;
@@ -127,6 +129,7 @@ function parseMemoryFile(file, scope) {
         pack,
         agents: asList(data.agents).map(types_1.normalizeAgent),
         source: asString(data.source),
+        origin: asString(data.origin),
         created: asString(data.created),
         updated: asString(data.updated) || asString(data.created),
         supersedes: asList(data.supersedes),
@@ -203,11 +206,47 @@ function writeMemory(memory) {
         created: memory.created,
         updated: memory.updated,
         supersedes: memory.supersedes,
-        superseded_by: memory.supersededBy
+        superseded_by: memory.supersededBy,
+        // Só grava quando existe, para não mexer nos arquivos antigos.
+        ...(memory.origin ? { origin: memory.origin } : {})
     };
     fs.mkdirSync(path.dirname(memory.file), { recursive: true });
     fs.writeFileSync(memory.file, (0, frontmatter_1.serializeFrontmatter)(data, memory.body), 'utf8');
 }
+function normalizeText(text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+/** Impressão digital do conteúdo: mesmo título e corpo (ignorando acentos, caixa e pontuação) dão o mesmo valor. */
+function memoryFingerprint(title, body) {
+    return crypto.createHash('sha1').update(normalizeText(title) + '\n' + normalizeText(body)).digest('hex').slice(0, 16);
+}
+const ACTIVE_STATUSES = ['approved', 'proposed'];
+function wordSet(text) {
+    return new Set(normalizeText(text).split(' ').filter(w => w.length > 2));
+}
+/** Memórias ativas parecidas (Jaccard das palavras do título + corpo), da mais parecida para a menos. */
+function findSimilar(memories, title, body, threshold = 0.6) {
+    const target = wordSet(`${title} ${body}`);
+    if (!target.size)
+        return [];
+    return memories
+        .filter(m => ACTIVE_STATUSES.includes(m.status))
+        .map(memory => {
+        const other = wordSet(`${memory.title} ${memory.body}`);
+        const common = [...target].filter(w => other.has(w)).length;
+        return { memory, score: common / (target.size + other.size - common || 1) };
+    })
+        .filter(r => r.score >= threshold)
+        .sort((a, b) => b.score - a.score);
+}
+class DuplicateMemoryError extends Error {
+    existing;
+    constructor(existing) {
+        super(`Já existe uma memória ativa com o mesmo conteúdo: ${existing.id} (${existing.status}). Use --allow-duplicate para gravar mesmo assim.`);
+        this.existing = existing;
+    }
+}
+exports.DuplicateMemoryError = DuplicateMemoryError;
 function addMemory(repo, input) {
     if (!input.title.trim())
         throw new Error('Informe um título (--title).');
@@ -222,7 +261,13 @@ function addMemory(repo, input) {
     const id = `${(0, types_1.typePrefix)(input.type)}-${date.replace(/-/g, '')}-${slugify(input.title)}-${crypto.randomBytes(2).toString('hex')}`;
     const status = input.status ?? 'proposed';
     const supersedes = input.supersedes ?? [];
-    const existing = supersedes.length ? loadMemories(repo).memories : [];
+    const existing = loadMemories(repo).memories;
+    if (!input.allowDuplicate) {
+        const fingerprint = memoryFingerprint(input.title, input.body);
+        const twin = existing.find(m => ACTIVE_STATUSES.includes(m.status) && memoryFingerprint(m.title, m.body) === fingerprint);
+        if (twin)
+            throw new DuplicateMemoryError(twin);
+    }
     for (const oldId of supersedes) {
         if (!existing.some(m => m.id === oldId))
             throw new Error(`Memória a substituir não encontrada: ${oldId}`);
@@ -236,6 +281,7 @@ function addMemory(repo, input) {
         pack: input.pack ?? (0, types_1.defaultPackFor)(input.type),
         agents: (input.agents ?? []).map(types_1.normalizeAgent),
         source: input.source?.trim() ?? '',
+        origin: input.origin?.trim() ?? '',
         created: date,
         updated: date,
         supersedes,

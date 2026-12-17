@@ -38,6 +38,11 @@ const fs = __importStar(require("fs"));
 const http = __importStar(require("http"));
 const path = __importStar(require("path"));
 const generate_1 = require("../generate");
+const claude_code_1 = require("../capture/adapters/claude-code");
+const config_1 = require("../capture/config");
+const inbox_1 = require("../capture/inbox");
+const install_1 = require("../capture/install");
+const journal_1 = require("../capture/journal");
 const store_1 = require("../memory/store");
 const types_1 = require("../memory/types");
 const packs_1 = require("../packs");
@@ -181,6 +186,7 @@ function createApp(options) {
                 throw new HttpError(400, `Status inválido. Use: ${types_1.MEMORY_STATUSES.join(', ')}`);
             const repo = (0, store_1.resolveRepo)(existingDir(body.repo, 'repo'));
             const memory = (0, store_1.setMemoryStatus)(repo, String(body.id ?? ''), body.status, body.by || undefined);
+            (0, journal_1.recordMemoryEvent)('memory.decided', memory, repo.root);
             return send(res, 200, { id: memory.id, status: memory.status });
         }
         if (method === 'POST' && url.pathname === '/api/memories/index') {
@@ -224,6 +230,91 @@ function createApp(options) {
                 legacyOnly: body.legacyOnly === true
             });
             return send(res, 200, { removed });
+        }
+        /* ---------- captura de sessões ---------- */
+        if (method === 'GET' && url.pathname === '/api/capture') {
+            const projects = await knownProjects();
+            return send(res, 200, {
+                settings: (0, config_1.readGlobalCapture)(),
+                journal: (0, journal_1.captureDir)(),
+                hooks: [
+                    (0, install_1.hooksStatus)({ scope: 'global', home: options.home }),
+                    ...projects.filter(p => p !== options.home).map(dir => (0, install_1.hooksStatus)({ scope: 'project', dir }))
+                ],
+                sessions: (0, journal_1.readSessions)({ days: 7, maxEvents: 0 }).length,
+                pending: (0, inbox_1.listCandidates)('pending').length,
+                errors: (0, journal_1.readErrors)(20)
+            });
+        }
+        if (method === 'POST' && url.pathname === '/api/capture/settings') {
+            const body = await readJson(req);
+            const patch = {};
+            if (typeof body.enabled === 'boolean')
+                patch.enabled = body.enabled;
+            if (typeof body.excerpts === 'boolean')
+                patch.excerpts = body.excerpts;
+            if (!Object.keys(patch).length)
+                throw new HttpError(400, 'Envie enabled e/ou excerpts (true ou false).');
+            return send(res, 200, (0, config_1.writeGlobalCapture)(patch));
+        }
+        if (method === 'POST' && url.pathname === '/api/capture/hooks') {
+            const body = await readJson(req);
+            const scope = body.scope === 'global' ? 'global' : 'project';
+            const target = { scope, dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined, home: options.home };
+            if (body.action === 'install')
+                return send(res, 200, (0, install_1.installHooks)(target));
+            if (body.action === 'uninstall')
+                return send(res, 200, (0, install_1.uninstallHooks)(target));
+            throw new HttpError(400, 'action deve ser install ou uninstall.');
+        }
+        if (method === 'POST' && url.pathname === '/api/capture/import') {
+            const body = await readJson(req);
+            if (!(0, config_1.readGlobalCapture)().enabled)
+                throw new HttpError(409, 'A captura está desligada.');
+            const days = Math.min(Math.max(Number(body.days ?? 7) || 7, 1), 90);
+            return send(res, 200, await (0, claude_code_1.importTranscripts)({ claudeHome: options.claudeHome, days }));
+        }
+        if (method === 'GET' && url.pathname === '/api/capture/sessions') {
+            const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 7) || 7, 1), 90);
+            return send(res, 200, (0, journal_1.readSessions)({ days, maxEvents: 100 }));
+        }
+        if (method === 'GET' && url.pathname === '/api/capture/inbox') {
+            const list = (0, inbox_1.listCandidates)(url.searchParams.get('all') ? undefined : 'pending');
+            const cache = new Map();
+            return send(res, 200, list.map(c => {
+                let memories = cache.get(c.project);
+                if (!memories) {
+                    memories = path.isAbsolute(c.project) && fs.existsSync(c.project) ? (0, store_1.loadMemories)((0, store_1.resolveRepo)(c.project)).memories : [];
+                    cache.set(c.project, memories);
+                }
+                const similar = c.status === 'pending'
+                    ? (0, store_1.findSimilar)(memories, c.title, c.body, 0.4).slice(0, 3).map(s => ({ id: s.memory.id, title: s.memory.title, status: s.memory.status, score: Math.round(s.score * 100) }))
+                    : [];
+                return { ...c, projectExists: memories.length > 0 || (path.isAbsolute(c.project) && fs.existsSync(c.project)), similar };
+            }));
+        }
+        if (method === 'POST' && url.pathname === '/api/capture/inbox/promote') {
+            const body = await readJson(req);
+            const scope = body.scope === 'global' ? 'global' : body.scope === 'repo' ? 'repo' : undefined;
+            try {
+                const { memory } = (0, inbox_1.promoteCandidate)(String(body.id ?? ''), {
+                    type: body.type ? String(body.type) : undefined,
+                    title: body.title ? String(body.title).slice(0, 200) : undefined,
+                    body: body.body ? String(body.body).slice(0, 4000) : undefined,
+                    scope,
+                    allowDuplicate: body.allowDuplicate === true
+                });
+                return send(res, 200, { id: memory.id, status: memory.status, scope: memory.scope, file: memory.file });
+            }
+            catch (err) {
+                if (err instanceof store_1.DuplicateMemoryError)
+                    throw new HttpError(409, err.message);
+                throw err;
+            }
+        }
+        if (method === 'POST' && url.pathname === '/api/capture/inbox/discard') {
+            const body = await readJson(req);
+            return send(res, 200, (0, inbox_1.discardCandidate)(String(body.id ?? '')));
         }
         throw new HttpError(404, 'Rota não encontrada.');
     }

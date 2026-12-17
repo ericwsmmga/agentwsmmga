@@ -36,11 +36,31 @@ export interface Project { dir: string; name: string; hasMemory: boolean }
 
 export interface Memory {
   id: string; type: string; status: string; title: string; tags: string[]; pack: string; agents: string[];
-  source: string; created: string; updated: string; supersedes: string[]; supersededBy: string; body: string;
+  source: string; origin?: string; created: string; updated: string; supersedes: string[]; supersededBy: string; body: string;
   scope: 'repo' | 'global'; file: string;
 }
 
 export interface MemoriesResponse { repo: { root: string; name: string }; warnings: string[]; memories: Memory[] }
+
+export interface CaptureSettings { enabled: boolean; excerpts: boolean; retentionDays: number }
+export interface HookStatus { scope: 'global' | 'project'; location: string; file: string; events: string[]; disabled: boolean; error?: string }
+export interface CaptureErrorEntry { time: string; stage: string; message: string; tool?: string; session?: string }
+export interface CaptureStatus { settings: CaptureSettings; journal: string; hooks: HookStatus[]; sessions: number; pending: number; errors: CaptureErrorEntry[] }
+export interface CaptureEvent {
+  id: string; tool: string; adapter: string; kind: string; time: string;
+  session: { id: string; project: string; title?: string };
+  actor?: { type: string; name?: string; pack?: string };
+  data: Record<string, string | number | boolean | string[]>; excerpt?: string; redactions?: number;
+}
+export interface CapturedSession {
+  tool: string; session: string; project: string; title: string; first: string; last: string;
+  counts: Record<string, number>; events: CaptureEvent[];
+}
+export interface Candidate {
+  id: string; status: string; created: string; type: string; title: string; body: string; pack: string; project: string; reason: string;
+  origin: { tool: string; session: string; event: string; time: string; sessionTitle?: string };
+  memoryId?: string; projectExists: boolean; similar: { id: string; title: string; status: string; score: number }[];
+}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -61,5 +81,14 @@ export const api = {
   setStatus: (repo: string, id: string, status: string) => post<{ id: string; status: string }>('/api/memories/status', { repo, id, status }),
   generate: (body: { envs: string[]; packs: string[]; scope: string; dir?: string; name: string; tone: string; clean?: boolean }) =>
     post<{ agents: string[]; skillRoots: string[]; subagentsDir: string | null; removed: string[] }>('/api/generate', body),
+  capture: () => request<CaptureStatus>('/api/capture'),
+  captureSettings: (body: Partial<CaptureSettings>) => post<CaptureSettings>('/api/capture/settings', body),
+  captureHooks: (body: { action: 'install' | 'uninstall'; scope: string; dir?: string }) => post<{ file: string }>('/api/capture/hooks', body),
+  captureImport: (days: number) => post<{ files: number; sessions: number; events: number; skipped: number; errors: number }>('/api/capture/import', { days }),
+  captureSessions: (days: number) => request<CapturedSession[]>(`/api/capture/sessions?days=${days}`),
+  inbox: () => request<Candidate[]>('/api/capture/inbox'),
+  promote: (body: { id: string; type?: string; title?: string; body?: string; scope?: string; allowDuplicate?: boolean }) =>
+    post<{ id: string; status: string; scope: string; file: string }>('/api/capture/inbox/promote', body),
+  discard: (id: string) => post<Candidate>('/api/capture/inbox/discard', { id }),
   uninstall: (body: { scope: string; dir?: string; legacyOnly?: boolean }) => post<{ removed: string[] }>('/api/uninstall', body)
 };

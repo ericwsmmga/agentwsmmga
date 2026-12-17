@@ -46,7 +46,7 @@ function call(method, urlPath, { body, headers = {} } = {}) {
 }
 
 before(async () => {
-  base = tmp();
+  base = fs.realpathSync(tmp());
   home = path.join(base, 'home');
   claudeHome = path.join(home, '.claude');
   project = path.join(base, 'jogo');
@@ -248,6 +248,53 @@ test('POST /api/uninstall limpa nomes antigos ou tudo do destino', async () => {
   assert.equal(global.status, 200);
   const bad = await call('POST', '/api/uninstall', { body: { scope: 'project', dir: 'relativo' } });
   assert.equal(bad.status, 400);
+});
+
+test('captura: status, liga/desliga, hooks, importação, sessões e caixa de entrada pelo painel', async () => {
+  const status = await call('GET', '/api/capture');
+  assert.equal(status.json.settings.enabled, false);
+  assert.equal(status.json.hooks[0].scope, 'global');
+  assert.ok(status.json.hooks.some(h => h.location === project));
+  assert.equal((await call('POST', '/api/capture/import', { body: { days: 7 } })).status, 409);
+  assert.equal((await call('POST', '/api/capture/settings', { body: {} })).status, 400);
+  assert.equal((await call('POST', '/api/capture/settings', { body: { enabled: true, excerpts: false } })).json.enabled, true);
+
+  const hooks = await call('POST', '/api/capture/hooks', { body: { action: 'install', scope: 'project', dir: project } });
+  assert.match(hooks.json.file, /settings\.local\.json$/);
+  assert.equal((await call('GET', '/api/capture')).json.hooks.find(h => h.location === project).events.length, 8);
+  assert.equal((await call('POST', '/api/capture/hooks', { body: { action: 'uninstall', scope: 'project', dir: project } })).json.removed, 8);
+  assert.equal((await call('POST', '/api/capture/hooks', { body: { action: 'x', scope: 'global' } })).status, 400);
+  assert.equal((await call('POST', '/api/capture/hooks', { body: { action: 'install', scope: 'project', dir: 'relativo' } })).status, 400);
+
+  const imported = await call('POST', '/api/capture/import', { body: { days: 7 } });
+  assert.ok(imported.json.events > 0);
+  const sessions = await call('GET', '/api/capture/sessions?days=7');
+  assert.ok(sessions.json.some(s => s.session === 'sessao-ativa' && s.counts['subagent.start'] === 1));
+
+  const { runHook } = require('../dist/capture/adapters/claude-code');
+  runHook(JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'sessao-ativa', cwd: project, prompt: 'A partir de agora todo inimigo precisa de telegraph de ataque.' }));
+  runHook(JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'sessao-ativa', cwd: project, prompt: 'Decidimos que todo chefão tem duas fases de combate.' }));
+  const inbox = await call('GET', '/api/capture/inbox');
+  assert.equal(inbox.json.length, 2);
+  assert.equal(inbox.json[0].projectExists, true);
+  const [first, second] = inbox.json;
+  const promoted = await call('POST', '/api/capture/inbox/promote', { body: { id: first.id, title: 'Telegraph em todo inimigo' } });
+  assert.deepEqual([promoted.json.status, promoted.json.scope], ['proposed', 'repo']);
+  const dup = await call('POST', '/api/capture/inbox/promote', { body: { id: second.id, title: 'Telegraph em todo inimigo', body: (await call('GET', `/api/memories?repo=${encodeURIComponent(project)}`)).json.memories.find(m => m.id === promoted.json.id).body } });
+  assert.equal(dup.status, 409);
+  const similar = await call('GET', '/api/capture/inbox');
+  assert.ok(similar.json[0].similar.length >= 0);
+  assert.equal((await call('POST', '/api/capture/inbox/discard', { body: { id: second.id } })).json.status, 'discarded');
+  assert.equal((await call('GET', '/api/capture/inbox?all=1')).json.length, 2);
+  assert.equal((await call('POST', '/api/capture/inbox/discard', { body: { id: 'x' } })).status, 400);
+
+  const memories = await call('GET', `/api/memories?repo=${encodeURIComponent(project)}`);
+  const captured = memories.json.memories.find(m => m.id === promoted.json.id);
+  assert.match(captured.origin, /^capture:claude-code:sessao-ativa:/);
+  await call('POST', '/api/memories/status', { body: { repo: project, id: captured.id, status: 'approved' } });
+  const cli = (await call('GET', '/api/capture/sessions')).json.find(s => s.tool === 'agentwsmmga');
+  assert.equal(cli.counts['memory.decided'], 1);
+  await call('POST', '/api/capture/settings', { body: { enabled: false } });
 });
 
 test('recusa Host e Origin de fora (DNS rebinding e requisição forjada)', async () => {

@@ -92,6 +92,7 @@ export function parseMemoryFile(file: string, scope: MemoryScope): Memory {
     pack,
     agents: asList(data.agents).map(normalizeAgent),
     source: asString(data.source),
+    origin: asString(data.origin),
     created: asString(data.created),
     updated: asString(data.updated) || asString(data.created),
     supersedes: asList(data.supersedes),
@@ -173,7 +174,9 @@ function writeMemory(memory: Memory) {
     created: memory.created,
     updated: memory.updated,
     supersedes: memory.supersedes,
-    superseded_by: memory.supersededBy
+    superseded_by: memory.supersededBy,
+    // Só grava quando existe, para não mexer nos arquivos antigos.
+    ...(memory.origin ? { origin: memory.origin } : {})
   };
   fs.mkdirSync(path.dirname(memory.file), { recursive: true });
   fs.writeFileSync(memory.file, serializeFrontmatter(data, memory.body), 'utf8');
@@ -191,6 +194,46 @@ export interface NewMemory {
   source?: string;
   supersedes?: string[];
   scope?: MemoryScope;
+  /** Origem estruturada (captura de sessões). */
+  origin?: string;
+  /** Grava mesmo se já existir memória ativa com o mesmo conteúdo. */
+  allowDuplicate?: boolean;
+}
+
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** Impressão digital do conteúdo: mesmo título e corpo (ignorando acentos, caixa e pontuação) dão o mesmo valor. */
+export function memoryFingerprint(title: string, body: string): string {
+  return crypto.createHash('sha1').update(normalizeText(title) + '\n' + normalizeText(body)).digest('hex').slice(0, 16);
+}
+
+const ACTIVE_STATUSES: MemoryStatus[] = ['approved', 'proposed'];
+
+function wordSet(text: string): Set<string> {
+  return new Set(normalizeText(text).split(' ').filter(w => w.length > 2));
+}
+
+/** Memórias ativas parecidas (Jaccard das palavras do título + corpo), da mais parecida para a menos. */
+export function findSimilar(memories: Memory[], title: string, body: string, threshold = 0.6): { memory: Memory; score: number }[] {
+  const target = wordSet(`${title} ${body}`);
+  if (!target.size) return [];
+  return memories
+    .filter(m => ACTIVE_STATUSES.includes(m.status))
+    .map(memory => {
+      const other = wordSet(`${memory.title} ${memory.body}`);
+      const common = [...target].filter(w => other.has(w)).length;
+      return { memory, score: common / (target.size + other.size - common || 1) };
+    })
+    .filter(r => r.score >= threshold)
+    .sort((a, b) => b.score - a.score);
+}
+
+export class DuplicateMemoryError extends Error {
+  constructor(public existing: Memory) {
+    super(`Já existe uma memória ativa com o mesmo conteúdo: ${existing.id} (${existing.status}). Use --allow-duplicate para gravar mesmo assim.`);
+  }
 }
 
 export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
@@ -207,7 +250,12 @@ export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
   const status = input.status ?? 'proposed';
 
   const supersedes = input.supersedes ?? [];
-  const existing = supersedes.length ? loadMemories(repo).memories : [];
+  const existing = loadMemories(repo).memories;
+  if (!input.allowDuplicate) {
+    const fingerprint = memoryFingerprint(input.title, input.body);
+    const twin = existing.find(m => ACTIVE_STATUSES.includes(m.status) && memoryFingerprint(m.title, m.body) === fingerprint);
+    if (twin) throw new DuplicateMemoryError(twin);
+  }
   for (const oldId of supersedes) {
     if (!existing.some(m => m.id === oldId)) throw new Error(`Memória a substituir não encontrada: ${oldId}`);
   }
@@ -221,6 +269,7 @@ export function addMemory(repo: RepoInfo, input: NewMemory): Memory {
     pack: input.pack ?? defaultPackFor(input.type),
     agents: (input.agents ?? []).map(normalizeAgent),
     source: input.source?.trim() ?? '',
+    origin: input.origin?.trim() ?? '',
     created: date,
     updated: date,
     supersedes,
