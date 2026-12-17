@@ -11,7 +11,7 @@ const { resolveCapture, writeGlobalCapture, writeRepoCapture } = require('../dis
 const { appendEvents, readSessions, readErrors, recordError, pruneJournal, captureDir, eventId } = require('../dist/capture/journal');
 const { hookEvents, runHook, importTranscripts } = require('../dist/capture/adapters/claude-code');
 const { addCandidates, listCandidates, promoteCandidate, discardCandidate } = require('../dist/capture/inbox');
-const { installHooks, uninstallHooks, hooksStatus, hookCommand, HOOK_EVENTS } = require('../dist/capture/install');
+const { installHooks, uninstallHooks, hooksStatus, hookCommand, stableNodePath, HOOK_EVENTS } = require('../dist/capture/install');
 const { addMemory, loadMemories, resolveRepo, setMemoryStatus, DuplicateMemoryError, findSimilar, memoryFingerprint } = require('../dist/memory/store');
 const { buildContext } = require('../dist/context/engine');
 
@@ -391,6 +391,33 @@ test('installHooks faz merge preservando hooks de terceiros, é idempotente e o 
   fs.writeFileSync(file, JSON.stringify({ disableAllHooks: true }));
   assert.equal(hooksStatus({ scope: 'global', home }).disabled, true);
   assert.match(hookCommand('/n', '/c.js'), /^"\/n" "\/c\.js" capture hook # agentwsmmga-capture$/);
+});
+
+test('stableNodePath troca o node versionado do Homebrew pelo link estável', () => {
+  const prefix = fs.realpathSync(tmp());
+  const real = path.join(prefix, 'Cellar', 'node', '26.3.1', 'bin', 'node');
+  fs.mkdirSync(path.dirname(real), { recursive: true });
+  fs.writeFileSync(real, '');
+  fs.mkdirSync(path.join(prefix, 'bin'));
+  const link = path.join(prefix, 'bin', 'node');
+
+  assert.equal(stableNodePath(real, ''), real, 'sem link estável, mantém o original');
+  fs.symlinkSync('../Cellar/node/26.3.1/bin/node', link);
+  assert.equal(stableNodePath(real, ''), link, 'acha o link pelo prefixo do Homebrew');
+
+  // node fora do Homebrew: acha pelo PATH um link para o mesmo binário
+  const other = fs.realpathSync(tmp());
+  const otherNode = path.join(other, 'node');
+  fs.writeFileSync(otherNode, '');
+  const pathDir = fs.realpathSync(tmp());
+  fs.symlinkSync(otherNode, path.join(pathDir, 'node'));
+  assert.equal(stableNodePath(otherNode, ['relativo', pathDir].join(path.delimiter)), path.join(pathDir, 'node'));
+
+  // link que aponta para outra versão não serve
+  fs.unlinkSync(link);
+  fs.symlinkSync(otherNode, link);
+  assert.equal(stableNodePath(real, ''), real);
+  assert.equal(stableNodePath('/nao/existe/node', ''), '/nao/existe/node');
 });
 
 /* ---------- CLI capture ---------- */

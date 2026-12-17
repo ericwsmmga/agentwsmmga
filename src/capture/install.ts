@@ -30,8 +30,44 @@ export function settingsFileFor(scope: HookScope, dir?: string, home: string = o
     : path.join(path.resolve(dir ?? process.cwd()), '.claude', 'settings.local.json');
 }
 
+function realpathOrNull(file: string): string | null {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Troca um node com versão no caminho (ex.: Homebrew `/opt/homebrew/Cellar/node/26.3.1/bin/node`)
+ * por um link estável que aponta para o mesmo binário (ex.: `/opt/homebrew/bin/node`).
+ * Assim um `brew upgrade node` não quebra os hooks. Sem link estável, devolve o caminho original.
+ */
+export function stableNodePath(execPath: string = process.execPath, pathEnv: string = process.env.PATH ?? ''): string {
+  const target = realpathOrNull(execPath);
+  if (!target) return execPath;
+  const name = path.basename(execPath);
+  const candidates: string[] = [];
+  const cellar = execPath.match(/^(.*)\/Cellar\/([^/]+)\/[^/]+\/bin\/[^/]+$/);
+  if (cellar) {
+    const [, prefix, pkg] = cellar;
+    candidates.push(path.join(prefix, 'bin', name), path.join(prefix, 'opt', pkg, 'bin', name));
+  }
+  for (const dir of pathEnv.split(path.delimiter)) if (dir && path.isAbsolute(dir)) candidates.push(path.join(dir, name));
+  for (const candidate of candidates) {
+    if (candidate === execPath) continue;
+    try {
+      if (!fs.lstatSync(candidate).isSymbolicLink()) continue;
+    } catch {
+      continue;
+    }
+    if (realpathOrNull(candidate) === target) return candidate;
+  }
+  return execPath;
+}
+
 /** Comando com caminhos absolutos: hooks do app desktop nem sempre têm o PATH do terminal. */
-export function hookCommand(node: string = process.execPath, cli: string = path.resolve(__dirname, '..', 'index.js')): string {
+export function hookCommand(node: string = stableNodePath(), cli: string = path.resolve(__dirname, '..', 'index.js')): string {
   return `"${node}" "${cli}" capture hook ${HOOK_MARKER}`;
 }
 
