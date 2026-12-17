@@ -1,3 +1,10 @@
+## [1.10.1](https://github.com/ericwsmmga/agentwsmmga/compare/v1.10.0...v1.10.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* hooks da captura usam o node estável em vez do caminho com versão ([f62e474](https://github.com/ericwsmmga/agentwsmmga/commit/f62e474fdcf629dd5833464444d35b960116266d))
+
 # [1.10.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.9.0...v1.10.0) (2026-12-17)
 
 
