@@ -10,3 +10,8 @@
 - Contexto separado por pack e registrado durante a conversa — `dec-20261216-contexto-separado-por-pack-e-registrado-f0ee`
 - Painel local em React servido por agentwsmmga ui — `dec-20261216-painel-local-em-react-servido-por-agentw-9e9a`
 - Skills separadas por pack no nome — `dec-20261216-skills-separadas-por-pack-no-nome-e05b`
+
+## Pack software
+
+### Decisões arquiteturais
+- Update pela CLI + skill de mantenedor local — `dec-20261217-update-pela-cli-skill-de-mantenedor-loca-5f86`
