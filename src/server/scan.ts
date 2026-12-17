@@ -100,9 +100,18 @@ function scanSubagents(dir: string, scope: Scope, location: string, into: Map<st
 /** Lista as skills e subagentes do agentwsmmga instalados no escopo global e nos projetos informados. */
 export function scanInstalled(home: string, projects: string[]): InstalledAgent[] {
   const found = new Map<string, InstalledAgent>();
+  // Compara pelo caminho real: a pasta home vista por um symlink (ex.: /var -> /private/var) não vira um projeto.
+  const real = (p: string) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  const realHome = real(home);
   const targets: { scope: Scope; base: string }[] = [
     { scope: 'global', base: home },
-    ...[...new Set(projects.map(p => path.resolve(p)))].filter(p => p !== path.resolve(home)).map(base => ({ scope: 'project' as Scope, base }))
+    ...[...new Set(projects.map(p => path.resolve(p)))].filter(p => real(p) !== realHome).map(base => ({ scope: 'project' as Scope, base }))
   ];
   for (const { scope, base } of targets) {
     for (const env of ALL_ENVS) scanSkills(skillRootFor(env, scope, base), scope, base, env, found);

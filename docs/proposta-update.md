@@ -47,6 +47,12 @@ Como mantenedor, quero checar o repo antes de publicar ou depois de um merge.
 - [ ] Se a global estiver atrás, chama `agentwsmmga update` (que pergunta antes).
 - [ ] Termina com um relatório ✅/❌ por etapa.
 
+## Melhorias depois da revisão (2026-12-17)
+- Aviso das instalações de projeto que ficaram de fora: o update cruza os projetos vistos nos logs do Claude Code (30 dias, os mesmos do painel) e mostra o `--dir` para incluí-los; no `--check --format json`, vêm em `leftOut`.
+- Ambientes que dividem a mesma pasta de skills saem juntos (`antigravity/codex` no projeto); o que é gerado não muda.
+- Windows: o npm é chamado como `npm.cmd` com shell, porque o Node (desde 18.20/20.12) não roda `.cmd` sem shell. Os argumentos são constantes e a versão do GitHub só passa se for `x.y.z`.
+- A pasta home vista por um symlink não vira mais um "projeto" no `scanInstalled` (afeta também o painel).
+
 ## Fora do escopo
 - Atualizar sozinho em segundo plano.
 - Publicar no npm (o release segue pelo semantic-release, `npmPublish: false`).
