@@ -30,7 +30,7 @@ agentwsmmga memory add/status ────────────────�
 ```
 
 - **Adapters por ferramenta, contrato único.** O do Claude Code tem duas entradas: os hooks (na hora) e os logs (histórico e sessões sem hook). O mesmo evento vindo das duas não duplica. Codex e Gemini entram depois, cada um com o próprio adapter.
-- **Hooks que nunca atrapalham.** Rodam com `async: true` e `timeout: 10`, sempre saem com código 0 e não escrevem nada no stdout (no `UserPromptSubmit` e no `SessionStart`, o stdout viraria contexto do Claude). Usam caminhos absolutos do `node` e da CLI, porque o app desktop nem sempre tem o PATH do terminal.
+- **Hooks que nunca atrapalham.** Rodam com `async: true` e `timeout: 10`, sempre saem com código 0 e não escrevem nada no stdout (no `UserPromptSubmit` e no `SessionStart`, o stdout viraria contexto do Claude). Usam caminhos absolutos do `node` e da CLI, porque o app desktop nem sempre tem o PATH do terminal. Quando o `node` vem de uma pasta com versão (ex.: `/opt/homebrew/Cellar/node/26.3.1/bin/node`), o hook usa o link estável que aponta pro mesmo binário (ex.: `/opt/homebrew/bin/node`), então um `brew upgrade node` não quebra a captura. Sem link estável (ex.: nvm), rode `agentwsmmga capture install` de novo depois de trocar de versão.
 - **Journal fora do repositório**, um arquivo por sessão, com permissão `600`. Guarda referências ao log original (arquivo, linha, `uuid`), que nunca é alterado. Sessões sem eventos há mais de 30 dias são apagadas (`capture prune`, ou sozinho no início de cada sessão).
 
 ## O que é capturado

@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HOOK_EVENTS = exports.HOOK_MARKER = void 0;
 exports.settingsFileFor = settingsFileFor;
+exports.stableNodePath = stableNodePath;
 exports.hookCommand = hookCommand;
 exports.installHooks = installHooks;
 exports.uninstallHooks = uninstallHooks;
@@ -64,8 +65,50 @@ function settingsFileFor(scope, dir, home = os.homedir()) {
         ? path.join(home, '.claude', 'settings.json')
         : path.join(path.resolve(dir ?? process.cwd()), '.claude', 'settings.local.json');
 }
+function realpathOrNull(file) {
+    try {
+        return fs.realpathSync(file);
+    }
+    catch {
+        return null;
+    }
+}
+/**
+ * Troca um node com versão no caminho (ex.: Homebrew `/opt/homebrew/Cellar/node/26.3.1/bin/node`)
+ * por um link estável que aponta para o mesmo binário (ex.: `/opt/homebrew/bin/node`).
+ * Assim um `brew upgrade node` não quebra os hooks. Sem link estável, devolve o caminho original.
+ */
+function stableNodePath(execPath = process.execPath, pathEnv = process.env.PATH ?? '') {
+    const target = realpathOrNull(execPath);
+    if (!target)
+        return execPath;
+    const name = path.basename(execPath);
+    const candidates = [];
+    const cellar = execPath.match(/^(.*)\/Cellar\/([^/]+)\/[^/]+\/bin\/[^/]+$/);
+    if (cellar) {
+        const [, prefix, pkg] = cellar;
+        candidates.push(path.join(prefix, 'bin', name), path.join(prefix, 'opt', pkg, 'bin', name));
+    }
+    for (const dir of pathEnv.split(path.delimiter))
+        if (dir && path.isAbsolute(dir))
+            candidates.push(path.join(dir, name));
+    for (const candidate of candidates) {
+        if (candidate === execPath)
+            continue;
+        try {
+            if (!fs.lstatSync(candidate).isSymbolicLink())
+                continue;
+        }
+        catch {
+            continue;
+        }
+        if (realpathOrNull(candidate) === target)
+            return candidate;
+    }
+    return execPath;
+}
 /** Comando com caminhos absolutos: hooks do app desktop nem sempre têm o PATH do terminal. */
-function hookCommand(node = process.execPath, cli = path.resolve(__dirname, '..', 'index.js')) {
+function hookCommand(node = stableNodePath(), cli = path.resolve(__dirname, '..', 'index.js')) {
     return `"${node}" "${cli}" capture hook ${exports.HOOK_MARKER}`;
 }
 function readSettings(file) {
