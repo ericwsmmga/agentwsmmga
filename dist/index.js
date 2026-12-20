@@ -65,7 +65,8 @@ function printHelp() {
     console.log('Packs:');
     console.log('  software   agent-wsmmga-software-{po, dev, db, security, devops, review, qa, commit}');
     console.log('             (no Claude Code, também gera os subagentes wsmmga-software-* em .claude/agents/)');
-    console.log('  games      agent-wsmmga-games-{gd, systems, playtest, dev, review, qa, commit}');
+    console.log('  games      agent-wsmmga-games-{gd, systems, playtest, dev, review, qa, commit, art, anim, content,');
+    console.log('             audio, ui, techart, sprint, audit, launch}');
     console.log('             (no Claude Code, também gera os subagentes wsmmga-games-* em .claude/agents/)\n');
     console.log('Comandos de memória e contexto:');
     console.log('  agentwsmmga context --agent software-dev --goal "<objetivo>"   Monta o contexto reduzido de uma persona');

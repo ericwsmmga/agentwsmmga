@@ -20,7 +20,7 @@ Object.defineProperty(exports, "PACKS", { enumerable: true, get: function () { r
 Object.defineProperty(exports, "packOf", { enumerable: true, get: function () { return packs_2.packOf; } });
 exports.PACK_LABELS = {
     software: 'Software (PO, Dev, DB, Segurança, DevOps, Review, QA, Commit)',
-    games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit)'
+    games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit, Arte, Animação, Conteúdo, Áudio, UI, Arte técnica e 3D, Sprint, Auditoria, Lançamento)'
 };
 /** Ids das skills da versão anterior (sem o pack no nome), removidos ao gerar de novo. */
 exports.LEGACY_SKILL_IDS = ['po', 'dev', 'db', 'review', 'qa', 'commit', 'gd', 'systems', 'playtest'].map(r => `agent-wsmmga-${r}`);

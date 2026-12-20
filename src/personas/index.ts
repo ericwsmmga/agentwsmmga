@@ -11,7 +11,7 @@ export { PACKS, Pack, packOf } from '../packs';
 
 export const PACK_LABELS: Record<Pack, string> = {
   software: 'Software (PO, Dev, DB, Segurança, DevOps, Review, QA, Commit)',
-  games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit)'
+  games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit, Arte, Animação, Conteúdo, Áudio, UI, Arte técnica e 3D, Sprint, Auditoria, Lançamento)'
 };
 
 /** Ids das skills da versão anterior (sem o pack no nome), removidos ao gerar de novo. */

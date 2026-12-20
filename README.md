@@ -20,7 +20,7 @@ O ambiente de desenvolvimento não precisa ser chato! Nossos agentes são progra
 
 Cada agente possui não apenas uma função técnica, mas também um "personagem" que dita seu tom e personalidade nas conversas. Embora tragam uma pitada de cultura pop para deixar o ambiente leve, eles são **diretos e focados**, sem enrolação ou jogar conversa fora.
 
-O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (8 personas, padrão) e **games** (12 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 20 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
+O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (8 personas, padrão) e **games** (16 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 24 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
 
 Pack **software**:
 
@@ -235,15 +235,19 @@ Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). �
 | `agent-wsmmga-games-art` | **Diretor de Arte:** bíblia visual, auditoria, assets gratuitos com licença segura (CC0 primeiro), padronização na paleta e créditos em `docs/ASSET_CREDITS.md`. |
 | `agent-wsmmga-games-anim` | **Animação, VFX e Juice:** efeitos de impacto, morte e coleta, transições de UI e spritesheets, com foco em clareza e desempenho. |
 | `agent-wsmmga-games-content` | **Designer de Conteúdo:** inimigos, armas e evoluções, eventos, progressão e desafios, com pacote de lançamento por impacto × custo. |
+| `agent-wsmmga-games-audio` | **Áudio:** mapa de áudio (todo impacto tem som), música por clima, mixagem por canal e sons CC0 leves para web. |
+| `agent-wsmmga-games-ui` | **UI e UX de jogo:** HUD, menus, toque no celular, onboarding jogando e acessibilidade. |
+| `agent-wsmmga-games-techart` | **Arte técnica e 3D:** modelos CC0 (Kenney, Quaternius) ou gerados localmente com TRELLIS.2 (MIT), renderizados em sprites pelo Blender sem interface, atlas do Phaser e orçamento de peso. |
 | `agent-wsmmga-games-sprint` | **Sprint em paralelo:** orquestra arte, animação e conteúdo com subagentes, cada implementação numa worktree própria. |
 | `agent-wsmmga-games-audit` | **Auditor e Orquestrador:** audita design, feel, visual, conteúdo, técnico e publicação em paralelo, propõe melhorias, pede autorização, coordena as outras skills e entrega uma branch com PR aberto (o merge é seu). |
+| `agent-wsmmga-games-launch` | **Lançamento:** checklist da plataforma (Poki), peso e carga do build, SDK, página e thumbnails, métricas e plano de atualizações. Publicar é sempre seu. |
 
 **Fluxos:**
 - **Feature:** GD → Dev → Playtest → Systems → Review/QA → Commit.
 - **Polimento e conteúdo:** Art, Anim e Content propõem; o Sprint roda até 4 implementações em paralelo, cada uma numa worktree; o Playtest compara antes × depois.
 - **Auditoria:** peça "audita o jogo" ao `agent-wsmmga-games-audit`. Ele dá nota por área, propõe até 10 melhorias, pede autorização, coordena as outras skills e entrega uma branch com PR aberto. O merge é seu.
 
-**Não sabe qual chamar?** Começar ou especificar → `gd`; números → `systems`; avaliar build → `playtest`; implementar → `dev`; deixar bonito → `art`; deixar vivo → `anim`; mais conteúdo → `content`; tudo de uma vez → `sprint`; diagnóstico geral → `audit`.
+**Não sabe qual chamar?** Começar ou especificar → `gd`; números → `systems`; avaliar build → `playtest`; implementar → `dev`; deixar bonito → `art`; deixar vivo → `anim`; som → `audio`; interface e tutorial → `ui`; 3D e sprites → `techart`; publicar → `launch`; mais conteúdo → `content`; tudo de uma vez → `sprint`; diagnóstico geral → `audit`.
 
 **Memória de design:** `game-design` (pilares, core loop, mecânicas aprovadas) e `tuning` (números, curvas, custos; só no repositório) já nascem no pack games. O Systems, o Playtest e o Content recebem tuning; o Dev e o QA de jogos não. Nos projetos de jogo, as personas também mantêm `design/` (pilares, GDD, simulações, playtests, auditorias), a bíblia visual e os créditos de assets.
 
@@ -253,7 +257,7 @@ agentwsmmga memory add --type game-design --title "Pilar: exploração recompens
 agentwsmmga memory add --pack games --type decision --title "Engine Godot 4" --body "..." --source "conversa 2026-12-16: engine"
 ```
 
-**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` e `wsmmga-games-asset-scout` (haiku), `wsmmga-games-design-critic`, `wsmmga-games-playtest-critic`, `wsmmga-games-visual-critic` e `wsmmga-games-content-ideator` (sonnet, só leitura), `wsmmga-games-tech-auditor` (sonnet, roda as verificações sem editar) e `wsmmga-games-polish-implementer` (sonnet, edita numa worktree própria). As skills delegam pesquisa, crítica e implementações independentes a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
+**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` e `wsmmga-games-asset-scout` (haiku), `wsmmga-games-design-critic`, `wsmmga-games-playtest-critic`, `wsmmga-games-visual-critic` e `wsmmga-games-content-ideator` (sonnet, só leitura), `wsmmga-games-tech-auditor` (sonnet, roda as verificações sem editar), `wsmmga-games-polish-implementer` (sonnet, edita numa worktree própria), `wsmmga-games-integration-critic` (sonnet, só leitura: conflitos entre design, números, visual, animação, áudio e UI antes da parada 1), `wsmmga-games-audio-scout` (haiku, busca sons CC0 sem baixar) e `wsmmga-games-asset-pipeline` (sonnet, renderiza modelos 3D em sprites com o Blender numa worktree própria). As skills delegam pesquisa, crítica e implementações independentes a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
 
 Guia completo: [docs/game-pack.md](docs/game-pack.md).
 
