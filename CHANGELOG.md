@@ -1,3 +1,10 @@
+# [1.14.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.13.0...v1.14.0) (2026-12-20)
+
+
+### Features
+
+* pack games com Áudio, UI, Arte técnica e 3D e Lançamento ([04cf3c0](https://github.com/ericwsmmga/agentwsmmga/commit/04cf3c018684906795fffb1769d5e37f889f2fd1))
+
 # [1.13.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.12.0...v1.13.0) (2026-12-20)
 
 
