@@ -1,3 +1,10 @@
+# [1.15.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.14.0...v1.15.0) (2026-12-20)
+
+
+### Features
+
+* aba Decisões no painel com planos, padrões e conflitos ([ce571d7](https://github.com/ericwsmmga/agentwsmmga/commit/ce571d7a393c8401dc8444f5781116f6a0cfff89))
+
 # [1.14.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.13.0...v1.14.0) (2026-12-20)
 
 
