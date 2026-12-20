@@ -1,3 +1,12 @@
+# [1.13.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.12.0...v1.13.0) (2026-12-20)
+
+
+### Features
+
+* pack software com Segurança, DevOps e subagentes ([fc40c29](https://github.com/ericwsmmga/agentwsmmga/commit/fc40c29bae29b2a58b864ef07340ee4baf9da5f7))
+* taxa de acerto das personas no modo autônomo ([92050f2](https://github.com/ericwsmmga/agentwsmmga/commit/92050f2de6d2bad8fe659d4058219ec863711198))
+* update avisa projetos de fora e funciona no Windows ([40d0c4e](https://github.com/ericwsmmga/agentwsmmga/commit/40d0c4e879b4bca91a2957e8ce5248d0a9c223f7))
+
 # [1.12.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.11.0...v1.12.0) (2026-12-20)
 
 
