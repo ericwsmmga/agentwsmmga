@@ -1,6 +1,6 @@
 # Proposta: cobertura completa dos packs software e games
 
-> Status: **refinada, aguardando implementação** (2026-12-20). Decisões na seção "Decisões". Depende de [proposta-modo-autonomo.md](proposta-modo-autonomo.md) (autonomia, refutação e plano em arquivo), que é a base de tudo aqui.
+> Status: **fase 2 (software) implementada** (2026-12-20): skills `software-security` e `software-devops`, os 5 subagentes do software e as melhorias no PO, Dev, Review e QA. **Falta:** games (fase 3) e a aba Decisões do painel (fase 4). Decisões na seção "Decisões". Depende de [proposta-modo-autonomo.md](proposta-modo-autonomo.md) (autonomia, refutação e plano em arquivo), que é a base de tudo aqui.
 
 ## O que temos hoje
 

@@ -243,7 +243,8 @@ test('POST /api/uninstall limpa nomes antigos ou tudo do destino', async () => {
   const legacy = await call('POST', '/api/uninstall', { body: { scope: 'project', dir, legacyOnly: true } });
   assert.deepEqual(legacy.json.removed, [old]);
   const all = await call('POST', '/api/uninstall', { body: { scope: 'project', dir } });
-  assert.equal(all.json.removed.length, 6);
+  // 8 skills + 5 subagentes do pack software
+  assert.equal(all.json.removed.length, 13);
   const global = await call('POST', '/api/uninstall', { body: { scope: 'global' } });
   assert.equal(global.status, 200);
   const bad = await call('POST', '/api/uninstall', { body: { scope: 'project', dir: 'relativo' } });

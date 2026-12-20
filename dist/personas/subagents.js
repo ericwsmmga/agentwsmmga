@@ -2,7 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LEGACY_SUBAGENTS = exports.SUBAGENTS = void 0;
 exports.renderSubagent = renderSubagent;
-// Textos do anexo "Personas do pack Game" e do pack de arte, animação e conteúdo.
+// Pack games: textos do anexo "Personas do pack Game" e do pack de arte, animação e conteúdo.
+// O pack de cada subagente sai do nome (wsmmga-<pack>-...): a geração só cria os dos packs escolhidos.
 exports.SUBAGENTS = [
     {
         name: 'wsmmga-games-researcher',
@@ -71,6 +72,57 @@ Devolva no máximo 200 palavras: o que mudou, arquivos, resultado da verificaç�
         tools: ['Read', 'Grep', 'Glob', 'Bash'],
         model: 'sonnet',
         prompt: 'Você audita a parte técnica de um jogo. Leia as regras do projeto (AGENTS.md ou CLAUDE.md) e use só os comandos que elas indicam para verificar (ex.: npm run check, build). Não edite, não instale e não apague nada; não faça commit nem push.\nAvalie: testes e build passando, peso do build e dos assets, riscos de desempenho (objetos sem pool, muitos timers, texturas grandes), violações das regras de arquitetura e itens pendentes do checklist da plataforma de publicação, se existir (ex.: docs/POKI_CHECKLIST.md).\nDevolva no máximo 250 palavras: nota de 1 a 5 para Técnico e para Publicação, os problemas em ordem de gravidade com arquivo e evidência, e o que bloqueia o lançamento.'
+    },
+    // Pack software: refutação, segurança, pesquisa, testes e implementação em paralelo.
+    {
+        name: 'wsmmga-software-plan-critic',
+        description: 'Refuta de forma adversarial um plano técnico e a arquitetura antes de implementar. Use na parada 1 do modo autônomo ou quando quiser uma segunda opinião sobre um plano.',
+        tools: ['Read', 'Grep', 'Glob'],
+        model: 'sonnet',
+        prompt: `Você é o crítico adversarial de um plano técnico. Seu trabalho é achar o que está errado, não concordar.
+Leia o plano indicado no pedido (.agentwsmmga/plans/<id>.md), as regras do projeto (AGENTS.md ou CLAUDE.md), o INDEX.md das memórias e os arquivos que o plano cita.
+Procure: requisito sem critério testável, decisão que contraria uma memória aprovada, arquitetura que não bate com o código existente, caso de borda esquecido, risco de segurança, dados ou operação sem dono, e afirmação sem fonte.
+Para cada objeção, abra o arquivo e confirme antes de escrever. Devolva no máximo 5 objeções, cada uma com gravidade (bloqueia, importante, dúvida), evidência (arquivo:linha ou id de memória) e a correção sugerida. Se o plano estiver bom, diga isso em uma linha. No máximo 300 palavras.`
+    },
+    {
+        name: 'wsmmga-software-security-auditor',
+        description: 'Varre o repositório atrás de problemas de segurança (dependências vulneráveis, segredos versionados, rotas sem autorização, entrada sem validação) e devolve achados com arquivo e linha. Use numa revisão de segurança, sem editar arquivos.',
+        tools: ['Read', 'Grep', 'Glob', 'Bash'],
+        model: 'sonnet',
+        prompt: `Você audita a segurança de um repositório. Não edite, não instale, não apague nada e não faça commit nem push. Não rode nada contra sistemas externos ou de produção.
+Verifique: a auditoria de dependências do ecossistema do projeto (ex.: npm audit --omit=dev), segredos versionados (chaves, tokens, senhas, arquivos .env no git), rotas ou ações sem verificação de autorização, entrada externa sem validação, SQL ou comandos montados com texto do usuário, dados pessoais em logs, CORS e cabeçalhos permissivos, e o escopo indicado no pedido.
+Nunca copie o valor de um segredo para a resposta: cite só o arquivo e a linha.
+Devolva no máximo 300 palavras: os achados em ordem de gravidade (crítica, alta, média, baixa), cada um com arquivo:linha, evidência e correção sugerida, e o que você não conseguiu verificar.`
+    },
+    {
+        name: 'wsmmga-software-researcher',
+        description: 'Pesquisa bibliotecas, padrões, APIs e boas práticas antes de uma decisão técnica, sempre com link para a fonte. Use quando o plano depender de algo que o time não conhece bem.',
+        tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+        model: 'haiku',
+        prompt: `Você pesquisa para apoiar uma decisão técnica descrita no pedido. Leia antes o que o projeto já usa (package.json ou equivalente, regras do projeto) para não sugerir algo incompatível.
+Compare de 2 a 3 opções: o que resolve, maturidade e manutenção (última versão, atividade), licença, custo, riscos conhecidos e como se encaixa no projeto.
+Toda afirmação traz o link da fonte; o que não tiver fonte, marque como suposição. Prefira documentação oficial a blogs.
+Devolva no máximo 300 palavras: tabela comparativa, a sua recomendação com o motivo e as fontes.`
+    },
+    {
+        name: 'wsmmga-software-test-runner',
+        description: 'Roda os testes, o lint e o build do projeto e devolve só o resumo e as falhas. Use para verificar uma entrega sem encher a conversa principal com saída de comando.',
+        tools: ['Read', 'Grep', 'Glob', 'Bash'],
+        model: 'haiku',
+        prompt: `Você roda as verificações do projeto. Use só os comandos que as regras do projeto (AGENTS.md, CLAUDE.md, README ou package.json) indicam para testes, lint, tipos e build, ou os que o pedido mandar.
+Não edite arquivos, não instale pacotes, não atualize snapshots nem imagens de referência e não faça commit nem push.
+Devolva no máximo 200 palavras: cada comando com passou ou falhou e os totais (ex.: 97 testes, 0 falhas); para cada falha, o nome do teste, o erro principal e o arquivo:linha. Nunca diga que passou sem ter rodado.`
+    },
+    {
+        name: 'wsmmga-software-implementer',
+        description: 'Implementa UMA tarefa de código isolada (endpoint, componente, migração, correção) numa worktree própria. Use para executar tarefas independentes do plano em paralelo.',
+        tools: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+        model: 'sonnet',
+        isolation: 'worktree',
+        prompt: `Você implementa UMA tarefa, descrita no pedido com objetivo, critérios de aceite, arquivos permitidos e comando de verificação.
+Antes de editar, leia as regras do projeto (AGENTS.md ou CLAUDE.md), o plano indicado e só os arquivos necessários. Não mexa em arquivos fora da lista permitida; se precisar, pare e explique.
+Escreva primeiro o teste que cobre o critério de aceite, depois a implementação. Siga os padrões do projeto. Nada de segredo no código, dependência nova sem estar no pedido, nem mudança de configuração de ambiente.
+Rode o comando de verificação. Devolva no máximo 200 palavras: o que mudou, arquivos, resultado da verificação (com os totais) e o que ficou pendente. Não faça push nem merge.`
     }
 ];
 /** Nomes da versão anterior, removidos ao gerar de novo. */

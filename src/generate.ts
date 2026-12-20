@@ -2,8 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  Autonomy, LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, SUBAGENTS,
-  buildAgents, renderSkill, renderSubagent
+  Autonomy, LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, SUBAGENTS, Subagent,
+  buildAgents, packOf, renderSkill, renderSubagent
 } from './personas';
 
 export type Environment = 'antigravity' | 'codex' | 'claude-code' | 'gemini';
@@ -80,6 +80,8 @@ export interface GenerateResult {
   /** Pasta de skills → ambientes que a usam (Codex e Antigravity podem compartilhar). */
   skillRoots: Map<string, Environment[]>;
   subagentsDir?: string;
+  /** Subagentes gerados (só no Claude Code). */
+  subagents: string[];
   /** Skills e subagentes removidos antes de gerar (nomes antigos, ou tudo na reinstalação limpa). */
   removed: string[];
 }
@@ -149,7 +151,12 @@ export function uninstall(options: UninstallOptions): string[] {
   return removed;
 }
 
-/** Gera as skills (e os subagentes do Claude Code no pack games) e remove os nomes da versão anterior. */
+/** Subagentes dos packs escolhidos. */
+export function subagentsFor(packs: Pack[]): Subagent[] {
+  return SUBAGENTS.filter(sub => { const pack = packOf(sub.name); return !!pack && packs.includes(pack); });
+}
+
+/** Gera as skills (e os subagentes do Claude Code de cada pack) e remove os nomes da versão anterior. */
 export function generate(options: GenerateOptions): GenerateResult {
   const { envs, scope, packs } = options;
   if (!envs.length) throw new Error('Selecione pelo menos um ambiente.');
@@ -174,18 +181,16 @@ export function generate(options: GenerateOptions): GenerateResult {
     }
   }
 
-  // Subagentes nativos só existem no Claude Code e só fazem sentido no pack games.
+  // Subagentes nativos só existem no Claude Code; cada pack gera os seus (wsmmga-<pack>-...).
   let subagentsDir: string | undefined;
-  if (envs.includes('claude-code')) {
-    const agentsDir = path.join(baseDir, '.claude', 'agents');
-    if (packs.includes('games')) {
-      subagentsDir = agentsDir;
-      fs.mkdirSync(subagentsDir, { recursive: true });
-      for (const sub of SUBAGENTS) {
-        fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), renderSubagent(sub), 'utf8');
-      }
+  const subagents = subagentsFor(packs);
+  if (envs.includes('claude-code') && subagents.length) {
+    subagentsDir = path.join(baseDir, '.claude', 'agents');
+    fs.mkdirSync(subagentsDir, { recursive: true });
+    for (const sub of subagents) {
+      fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), renderSubagent(sub), 'utf8');
     }
   }
 
-  return { agents, skillRoots, subagentsDir, removed };
+  return { agents, skillRoots, subagentsDir, subagents: subagents.map(sub => sub.name), removed };
 }
