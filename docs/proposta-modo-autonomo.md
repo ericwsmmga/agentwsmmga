@@ -1,6 +1,6 @@
 # Proposta: modo autônomo (menos perguntas, dois pontos de parada)
 
-> Status: **base implementada** (2026-12-20): diretivas de autonomia e refutação nas personas (`src/personas/shared.ts`), planos (`src/plans/`, `agentwsmmga plan`), `memory add --auto --plan` e `memory approve --plan`, `--autonomia guiada` na geração, no painel e no update. **Falta:** a aba Decisões do painel. Decisões do usuário na seção "Decisões".
+> Status: **base implementada** (2026-12-20): diretivas de autonomia e refutação nas personas (`src/personas/shared.ts`), planos (`src/plans/`, `agentwsmmga plan`), `memory add --auto --plan` e `memory approve --plan`, `--autonomia guiada` na geração, no painel e no update. Aba **Decisões** do painel implementada (fase 4). Decisões do usuário na seção "Decisões".
 
 ## Problema
 
@@ -124,7 +124,7 @@ Para conferir o que as personas decidiram sozinhas e manter os padrões do proje
 - [x] O plano é gravado em `.agentwsmmga/plans/` e `agentwsmmga plan list|get` o mostra.
 - [x] Decisões automáticas nascem `proposed` com a tag `auto`; `agentwsmmga memory approve --plan <id>` aprova as do plano em lote.
 - [x] No pack games, o GD dispara os subagentes num único passo e passa o pacote ao `wsmmga-games-design-critic` para a checagem de integração antes da parada 1.
-- [ ] Painel: aba Decisões com planos e fases, decisões filtráveis (aprovar, rejeitar, substituir) e padrões do projeto, com destaque para conflitos com padrões aprovados.
+- [x] Painel: aba Decisões com planos e fases, decisões filtráveis (aprovar, rejeitar, substituir) e padrões do projeto, com destaque para conflitos com padrões aprovados.
 - [x] Toda passagem de demanda tem a rodada de refutação da tabela acima, registrada no plano; no máximo 2 rodadas, e o que sobrar aparece como divergência na parada 1.
 - [x] Afirmações sem fonte aparecem como "suposição" e nunca viram decisão automática sem verificação.
 - [x] Saídas de subagente passam pela verificação de quem chamou antes de entrar no plano.

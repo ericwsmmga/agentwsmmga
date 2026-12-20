@@ -44,6 +44,7 @@ const packs_1 = require("../packs");
 const journal_1 = require("../capture/journal");
 const store_1 = require("../memory/store");
 const store_2 = require("../plans/store");
+const view_1 = require("../decisions/view");
 const types_1 = require("../memory/types");
 const args_1 = require("./args");
 function parseTypes(value) {
@@ -299,16 +300,9 @@ function runMemory(args) {
             const planId = parsed.flags.plan;
             if (!planId)
                 throw new Error('Uso: agentwsmmga memory approve --plan <id>');
-            const plan = (0, store_2.findPlan)(repo, planId);
-            if (!plan)
-                throw new Error(`Plano não encontrado: ${planId}`);
-            const tag = `plan:${plan.id}`;
-            const pending = (0, store_1.loadMemories)(repo).memories.filter(m => m.status === 'proposed' && m.tags.includes(tag));
-            const approved = pending.map(m => {
-                const memory = (0, store_1.setMemoryStatus)(repo, m.id, 'approved');
+            const { plan, approved } = (0, view_1.approvePlanDecisions)(repo, planId);
+            for (const memory of approved)
                 (0, journal_1.recordMemoryEvent)('memory.decided', memory, repo.root);
-                return memory;
-            });
             if (json)
                 return console.log(JSON.stringify(approved, null, 2));
             if (!approved.length)

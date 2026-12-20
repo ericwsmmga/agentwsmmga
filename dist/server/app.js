@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createApp = createApp;
 const accuracy_1 = require("../stats/accuracy");
+const view_1 = require("../decisions/view");
 const fs = __importStar(require("fs"));
 const http = __importStar(require("http"));
 const path = __importStar(require("path"));
@@ -180,6 +181,29 @@ function createApp(options) {
                     .map(m => ({ ...m, file: m.scope === 'repo' ? path.relative(repo.root, m.file) : m.file }))
                     .sort((a, b) => b.updated.localeCompare(a.updated))
             });
+        }
+        if (method === 'GET' && url.pathname === '/api/decisions') {
+            const repo = (0, store_1.resolveRepo)(existingDir(url.searchParams.get('repo') ?? options.defaultProject, 'repo'));
+            return send(res, 200, { repo, ...(0, view_1.buildDecisionsView)(repo) });
+        }
+        if (method === 'POST' && url.pathname === '/api/plans/approve') {
+            const body = await readJson(req);
+            const repo = (0, store_1.resolveRepo)(existingDir(body.repo, 'repo'));
+            const { plan, approved } = (0, view_1.approvePlanDecisions)(repo, String(body.plan ?? ''));
+            for (const memory of approved)
+                (0, journal_1.recordMemoryEvent)('memory.decided', memory, repo.root);
+            return send(res, 200, { plan: plan.id, approved: approved.map(m => m.id) });
+        }
+        if (method === 'POST' && url.pathname === '/api/memories/replace') {
+            const body = await readJson(req);
+            const title = String(body.title ?? '').trim();
+            const text = String(body.body ?? '').trim();
+            if (!title || !text)
+                throw new HttpError(400, 'Informe o título e o texto da nova decisão.');
+            const repo = (0, store_1.resolveRepo)(existingDir(body.repo, 'repo'));
+            const memory = (0, view_1.replaceDecision)(repo, String(body.id ?? ''), title, text);
+            (0, journal_1.recordMemoryEvent)('memory.decided', memory, repo.root);
+            return send(res, 200, { id: memory.id, supersedes: memory.supersedes });
         }
         if (method === 'GET' && url.pathname === '/api/accuracy') {
             const repo = (0, store_1.resolveRepo)(existingDir(url.searchParams.get('repo') ?? options.defaultProject, 'repo'));

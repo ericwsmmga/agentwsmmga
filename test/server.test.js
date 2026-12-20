@@ -243,6 +243,13 @@ test('POST /api/uninstall limpa nomes antigos ou tudo do destino', async () => {
   const legacy = await call('POST', '/api/uninstall', { body: { scope: 'project', dir, legacyOnly: true } });
   assert.deepEqual(legacy.json.removed, [old]);
   const all = await call('POST', '/api/uninstall', { body: { scope: 'project', dir } });
+  const decisions = await call('GET', `/api/decisions?repo=${encodeURIComponent(dir)}`);
+  assert.equal(decisions.status, 200);
+  assert.deepEqual([decisions.json.plans, decisions.json.decisions, decisions.json.conflicts], [[], [], []]);
+  const noPlan = await call('POST', '/api/plans/approve', { body: { repo: dir, plan: 'nao-existe' } });
+  assert.notEqual(noPlan.status, 200);
+  const noText = await call('POST', '/api/memories/replace', { body: { repo: dir, id: 'x', title: '', body: '' } });
+  assert.equal(noText.status, 400);
   const accuracy = await call('GET', `/api/accuracy?repo=${encodeURIComponent(dir)}`);
   assert.equal(accuracy.status, 200);
   assert.equal(accuracy.json.total.answered, 0);

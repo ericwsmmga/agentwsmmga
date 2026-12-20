@@ -10,6 +10,7 @@ const { createPlan, findPlan, listPlans, setPlanPhase } = require('../dist/plans
 const { resolveRepo, loadMemories } = require('../dist/memory/store');
 const { computeAccuracy, renderAccuracy } = require('../dist/stats/accuracy');
 const { runStats } = require('../dist/cli/stats-commands');
+const { buildDecisionsView, approvePlanDecisions, replaceDecision } = require('../dist/decisions/view');
 
 let repoDir;
 let repo;
@@ -162,4 +163,56 @@ test('taxa de acerto: decisões automáticas e o primeiro veredito de cada parad
 test('stats sem dados explica de onde vêm os números', () => {
   runStats(['--repo', repoDir]);
   assert.match(output(), /Ainda não há recomendações avaliadas/);
+});
+
+test('aba Decisões: planos com contagem, padrões por tema e conflito com padrão aprovado', () => {
+  const addJson = (...args) => { out = []; memory('add', ...args, '--format', 'json'); return JSON.parse(output()).id; };
+  const padrao = addJson('--pack', 'software', '--type', 'decision', '--title', 'Autenticação com sessão em cookie httpOnly',
+    '--body', 'Sessão no servidor em cookie httpOnly; nada de token no localStorage.', '--tags', 'autenticacao');
+  memory('status', padrao, 'approved');
+  const regra = addJson('--pack', 'software', '--type', 'business-rule', '--title', 'Pedido só fecha pago', '--body', 'Webhook confirma.', '--tags', 'pagamento');
+  memory('status', regra, 'approved');
+  const p = createPlan(repo, 'Login', 'software', 'software-dev');
+  const conflitante = addJson('--pack', 'software', '--type', 'decision', '--title', 'Guardar token de autenticação no localStorage',
+    '--body', 'Token de sessão no localStorage do navegador.', '--tags', 'autenticacao', '--auto', '--plan', p.id);
+  addJson('--pack', 'software', '--type', 'decision', '--title', 'Usar OAuth PKCE', '--body', 'Fluxo PKCE com o Google.', '--auto', '--plan', p.id, '--by', 'software-security');
+  memory('add', '--type', 'repo-knowledge', '--title', 'Anotação solta', '--body', 'Não é decisão.');
+
+  const view = buildDecisionsView(repo);
+  assert.equal(view.plans.length, 1);
+  assert.deepEqual(view.plans[0].decisions, { total: 2, proposed: 2, approved: 0, rejected: 0, superseded: 0 });
+  assert.ok(!view.decisions.some(d => d.title === 'Anotação solta'));
+  const conflict = view.decisions.find(d => d.id === conflitante);
+  assert.equal(conflict.origin, 'auto');
+  assert.equal(conflict.agent, 'software-dev');          // herdado do autor do plano
+  assert.equal(conflict.agentLabel, 'Dev Senior');
+  assert.deepEqual(conflict.tags, ['autenticacao']);      // sem auto, plan: e by:
+  assert.equal(view.decisions.find(d => d.title === 'Usar OAuth PKCE').agent, 'software-security');
+  assert.deepEqual(view.conflicts.map(c => [c.decision.id, c.standard.id]), [[conflitante, padrao]]);
+  assert.deepEqual(view.standards.map(g => [g.theme, g.items.length]), [['autenticacao', 1], ['pagamento', 1]]);
+  assert.equal(view.decisions.find(d => d.id === padrao).origin, 'usuario');
+});
+
+test('substituir pelo painel: a nova entra aprovada, a antiga vira substituída e conta como mudança de rumo', () => {
+  const p = createPlan(repo, 'Login', 'software', 'software-dev');
+  out = [];
+  memory('add', '--type', 'decision', '--title', 'Token no localStorage', '--body', 'x', '--auto', '--plan', p.id, '--format', 'json');
+  const old = JSON.parse(output()).id;
+  const novo = replaceDecision(repo, old, 'Token em cookie httpOnly', 'Segue o padrão do projeto.');
+  assert.equal(novo.status, 'approved');
+  assert.deepEqual(novo.supersedes, [old]);
+  assert.ok(novo.tags.includes(`plan:${p.id}`));
+  assert.ok(!novo.tags.includes('auto'));
+  const view = buildDecisionsView(repo);
+  assert.equal(view.decisions.find(d => d.id === old).status, 'superseded');
+  const mine = view.decisions.find(d => d.id === novo.id);
+  assert.equal(mine.origin, 'usuario');
+  assert.equal(mine.agent, '', 'decisão do usuário não herda a persona do plano');
+  assert.deepEqual(computeAccuracy(repo).agents.find(r => r.agent === 'software-dev').decisions, { approved: 0, rejected: 0, changed: 1, pending: 0 });
+  assert.throws(() => replaceDecision(repo, 'nao-existe', 'a', 'b'), /Memória não encontrada/);
+
+  out = [];
+  memory('add', '--type', 'decision', '--title', 'Outra', '--body', 'y', '--auto', '--plan', p.id);
+  assert.equal(approvePlanDecisions(repo, p.id).approved.length, 1);
+  assert.throws(() => approvePlanDecisions(repo, 'nao-existe'), /Plano não encontrado/);
 });
