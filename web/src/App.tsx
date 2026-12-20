@@ -2,16 +2,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, CaptureStatus, CapturedSession, GeneratePreset, InstalledAgent, Memory, Meta, Project, api } from './api';
 import { CaptureChip, CapturedSessions, HookControls, InboxCard, useCapture } from './Capture';
 import { AccuracyTab } from './Accuracy';
+import { DecisionsTab } from './Decisions';
 import { Room } from './Room';
 import { SessionTrees } from './SessionTrees';
 import { Badge, Card, PackBadge, shortPath, when } from './ui';
 
-type Tab = 'atividade' | 'agentes' | 'memorias' | 'acerto' | 'gerar';
+type Tab = 'atividade' | 'agentes' | 'memorias' | 'decisoes' | 'acerto' | 'gerar';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'atividade', label: 'Atividade' },
   { id: 'agentes', label: 'Agentes instalados' },
   { id: 'memorias', label: 'Memórias' },
+  { id: 'decisoes', label: 'Decisões' },
   { id: 'acerto', label: 'Acerto' },
   { id: 'gerar', label: 'Gerar packs' }
 ];
@@ -559,6 +561,7 @@ export function App() {
       {meta && tab === 'atividade' && <ActivityTab meta={meta} project={project} setProject={setProject} />}
       {meta && tab === 'agentes' && <AgentsTab meta={meta} capture={capture.status} reloadCapture={capture.reload} onReinstall={p => { setPreset(p); setTab('gerar'); }} />}
       {meta && tab === 'memorias' && <MemoriesTab meta={meta} projects={projects} project={project} onInboxChange={capture.reload} />}
+      {meta && tab === 'decisoes' && <DecisionsTab meta={meta} projects={projects} project={project} />}
       {meta && tab === 'acerto' && <AccuracyTab meta={meta} projects={projects} project={project} />}
       {meta && tab === 'gerar' && <GenerateTab key={preset ? `${preset.scope}:${preset.dir}` : 'novo'} meta={meta} projects={projects} preset={preset} />}
     </div>

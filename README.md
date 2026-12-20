@@ -208,6 +208,15 @@ agentwsmmga plan phase <id> parada-1                               # refinamento
 ```
 As decisões automáticas viram memórias `proposed` com as tags `auto` e `plan:<id>` (`memory add ... --auto --plan <id>`), e o seu ok na parada 1 aprova todas de uma vez (`agentwsmmga memory approve --plan <id>`). Prefere o jeito antigo, perguntando a cada passo? Gere com `--autonomia guiada` (ou escolha "Guiado" no painel). O `agentwsmmga update` mantém o modo de cada instalação. Detalhes em [docs/proposta-modo-autonomo.md](docs/proposta-modo-autonomo.md).
 
+#### Aba Decisões do painel
+
+No painel (`agentwsmmga ui`), a aba **Decisões** junta o que as personas decidiram e o que já vale como regra:
+
+- **Planos:** cada plano com as fases (refinamento, parada 1, implementação, revisão, parada 2, testes, concluído), quem conduz, os vereditos e o botão **Aprovar propostas**, que é o ok da parada 1 em lote.
+- **Decisões:** filtros por plano, persona, pack, origem (🤖 automática × 👤 sua) e status. Cada uma tem **Aprovar**, **Rejeitar** e **Substituir**: a sua versão entra aprovada e a da persona vira substituída, o que conta como mudança de rumo na taxa de acerto.
+- **Padrões do projeto:** decisões, regras de negócio, preferências e design aprovados, agrupados por tema, com a data e a origem.
+- **Conflitos:** decisão automática pendente no mesmo assunto de um padrão aprovado aparece em destaque. A semelhança aponta o mesmo assunto, não prova contradição: confira antes de aprovar.
+
 #### Taxa de acerto das personas
 
 Quando você responde a uma parada, a persona registra o seu veredito: *aprovado* (ok sem refutação nem mudança), *ajustado* (ok, mas mudando o percurso, a estrutura ou alguma decisão) ou *rejeitado* (refazer). As decisões automáticas também contam: aprovada, reprovada ou trocada depois (substituída). Juntando as duas fontes, o agentwsmmga calcula quanto das recomendações de cada persona você aceitou de primeira:

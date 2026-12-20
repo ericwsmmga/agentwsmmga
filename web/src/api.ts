@@ -51,6 +51,22 @@ export interface AccuracyReport {
   recent: { planId: string; title: string; agent: string; stop: string; result: 'aprovado' | 'ajustado' | 'rejeitado'; date: string; first: boolean }[];
 }
 
+export interface DecisionItem {
+  id: string; title: string; body: string; type: string; status: string; pack: string; tags: string[];
+  origin: 'auto' | 'usuario'; agent: string; agentLabel: string; planId: string; source: string;
+  created: string; updated: string; supersededBy: string; file: string;
+}
+export interface PlanSummary {
+  id: string; title: string; pack: string; phase: string; author: string; created: string; updated: string; body: string;
+  verdicts: { stop: string; result: 'aprovado' | 'ajustado' | 'rejeitado'; date: string }[];
+  decisions: { total: number; proposed: number; approved: number; rejected: number; superseded: number };
+}
+export interface DecisionsView {
+  plans: PlanSummary[]; decisions: DecisionItem[];
+  standards: { theme: string; items: DecisionItem[] }[];
+  conflicts: { decision: DecisionItem; standard: DecisionItem; score: number }[];
+}
+
 export interface MemoriesResponse { repo: { root: string; name: string }; warnings: string[]; memories: Memory[] }
 
 export interface CaptureSettings { enabled: boolean; excerpts: boolean; retentionDays: number }
@@ -88,6 +104,9 @@ export const api = {
   activity: (days: number) => request<Activity>(`/api/activity?days=${days}`),
   projects: () => request<Project[]>('/api/projects'),
   agents: () => request<InstalledAgent[]>('/api/agents'),
+  decisions: (repo: string) => request<DecisionsView>(`/api/decisions?repo=${encodeURIComponent(repo)}`),
+  approvePlan: (repo: string, plan: string) => post<{ plan: string; approved: string[] }>('/api/plans/approve', { repo, plan }),
+  replaceDecision: (repo: string, id: string, title: string, body: string) => post<{ id: string }>('/api/memories/replace', { repo, id, title, body }),
   accuracy: (repo: string) => request<AccuracyReport>(`/api/accuracy?repo=${encodeURIComponent(repo)}`),
   memories: (repo: string) => request<MemoriesResponse>(`/api/memories?repo=${encodeURIComponent(repo)}`),
   setStatus: (repo: string, id: string, status: string) => post<{ id: string; status: string }>('/api/memories/status', { repo, id, status }),

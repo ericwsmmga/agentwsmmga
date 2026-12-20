@@ -5,6 +5,7 @@ import { PACKS, Pack, toPack } from '../packs';
 import { recordMemoryEvent } from '../capture/journal';
 import { RepoInfo, addMemory, findMemory, findSimilar, loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
 import { findPlan } from '../plans/store';
+import { approvePlanDecisions } from '../decisions/view';
 import {
   MEMORY_STATUSES, MEMORY_TYPES, MemoryStatus, MemoryType,
   TYPE_LABELS, isMemoryStatus, isMemoryType, normalizeAgent
@@ -251,15 +252,8 @@ export function runMemory(args: string[]) {
     case 'approve': {
       const planId = parsed.flags.plan;
       if (!planId) throw new Error('Uso: agentwsmmga memory approve --plan <id>');
-      const plan = findPlan(repo, planId);
-      if (!plan) throw new Error(`Plano não encontrado: ${planId}`);
-      const tag = `plan:${plan.id}`;
-      const pending = loadMemories(repo).memories.filter(m => m.status === 'proposed' && m.tags.includes(tag));
-      const approved = pending.map(m => {
-        const memory = setMemoryStatus(repo, m.id, 'approved');
-        recordMemoryEvent('memory.decided', memory, repo.root);
-        return memory;
-      });
+      const { plan, approved } = approvePlanDecisions(repo, planId);
+      for (const memory of approved) recordMemoryEvent('memory.decided', memory, repo.root);
       if (json) return console.log(JSON.stringify(approved, null, 2));
       if (!approved.length) return console.log(`Nenhuma proposta pendente no plano ${plan.id}.`);
       console.log(`${approved.length} memória(s) do plano ${plan.id} aprovada(s):`);

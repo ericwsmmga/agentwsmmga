@@ -1,6 +1,6 @@
 # Proposta: cobertura completa dos packs software e games
 
-> Status: **fases 2 e 3 implementadas** (2026-12-20). Software: skills `software-security` e `software-devops`, 5 subagentes e melhorias no PO, Dev, Review e QA. Games: skills `games-audio`, `games-ui`, `games-techart` e `games-launch`, subagentes `integration-critic`, `audio-scout` e `asset-pipeline`, e melhorias em anim, art, playtest, audit e no fluxo do GD. **Falta:** a aba Decisões do painel (fase 4). Decisões na seção "Decisões". Depende de [proposta-modo-autonomo.md](proposta-modo-autonomo.md) (autonomia, refutação e plano em arquivo), que é a base de tudo aqui.
+> Status: **fases 2 e 3 implementadas** (2026-12-20). Software: skills `software-security` e `software-devops`, 5 subagentes e melhorias no PO, Dev, Review e QA. Games: skills `games-audio`, `games-ui`, `games-techart` e `games-launch`, subagentes `integration-critic`, `audio-scout` e `asset-pipeline`, e melhorias em anim, art, playtest, audit e no fluxo do GD. Fase 4 (aba Decisões do painel) também implementada. Decisões na seção "Decisões". Depende de [proposta-modo-autonomo.md](proposta-modo-autonomo.md) (autonomia, refutação e plano em arquivo), que é a base de tudo aqui.
 
 ## O que temos hoje
 
