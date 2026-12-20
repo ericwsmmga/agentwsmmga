@@ -44,6 +44,7 @@ const generate_1 = require("./generate");
 const personas_1 = require("./personas");
 const command_1 = require("./server/command");
 const update_commands_1 = require("./cli/update-commands");
+const plan_commands_1 = require("./cli/plan-commands");
 var personas_2 = require("./personas");
 Object.defineProperty(exports, "buildAgents", { enumerable: true, get: function () { return personas_2.buildAgents; } });
 Object.defineProperty(exports, "parsePacks", { enumerable: true, get: function () { return personas_2.parsePacks; } });
@@ -58,7 +59,8 @@ function printHelp() {
     console.log('  --name <nome>          Seu nome');
     console.log('  --tone <tom>           Tom de voz dos agentes');
     console.log('  --dir <caminho>        Pasta do projeto (padrão: pasta atual)');
-    console.log('  --clean                Reinstalação limpa: remove tudo do agentwsmmga no destino antes de gerar\n');
+    console.log('  --clean                Reinstalação limpa: remove tudo do agentwsmmga no destino antes de gerar');
+    console.log(`  --autonomia <modo>     ${personas_1.AUTONOMY_MODES.join(' ou ')} (padrão: autonoma). Autônomo: decidem pelo recomendado, se refutam e param só no plano e nos testes; guiado: perguntam a cada passo\n`);
     console.log('Packs:');
     console.log('  software   agent-wsmmga-software-{po, dev, db, review, qa, commit}');
     console.log('  games      agent-wsmmga-games-{gd, systems, playtest, dev, review, qa, commit}');
@@ -69,6 +71,7 @@ function printHelp() {
     console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
     console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
     console.log('  agentwsmmga update [--check] [--skills-only] [--rollback]       Atualiza a CLI e gera as skills de novo');
+    console.log('  agentwsmmga plan new|list|get|phase                           Planos do modo autônomo (.agentwsmmga/plans/)');
     console.log('  (use --help em cada comando para ver as opções)\n');
     console.log('Descrição:');
     console.log('  Gera skills de agentes para Claude Code, Gemini, Codex e Antigravity.');
@@ -110,6 +113,12 @@ function parseArgs(args) {
     opts.dir = valueOf('--dir');
     if (args.includes('--clean'))
         opts.clean = true;
+    const autonomy = valueOf('--autonomia');
+    if (autonomy !== undefined) {
+        if (!(0, personas_1.isAutonomy)(autonomy))
+            throw new Error(`Modo inválido: ${autonomy}. Use: ${personas_1.AUTONOMY_MODES.join(' ou ')}`);
+        opts.autonomy = autonomy;
+    }
     return opts;
 }
 async function checkVersion(version) {
@@ -153,6 +162,8 @@ async function main() {
         return (0, capture_commands_1.runCapture)(args.slice(1));
     if (args[0] === 'update')
         return (0, update_commands_1.runUpdate)(args.slice(1), pkg.version);
+    if (args[0] === 'plan')
+        return (0, plan_commands_1.runPlan)(args.slice(1));
     if (args.includes('--help') || args.includes('-h')) {
         printHelp();
         return;
@@ -174,6 +185,7 @@ async function main() {
     let packs;
     let name;
     let tone;
+    let autonomy;
     try {
         selectedEnvs = opts.envs ?? await new enquirer_1.MultiSelect({
             name: 'environments',
@@ -198,6 +210,14 @@ async function main() {
         }).run());
         name = opts.name ?? await ask('Qual é o seu nome?');
         tone = opts.tone ?? await ask('Qual o tom de voz desejado para os agentes (ex: formal, descontraído, direto)?', 'direto');
+        autonomy = opts.autonomy ?? (opts.envs ? 'autonoma' : await new enquirer_1.Select({
+            name: 'autonomy',
+            message: 'Como os agentes devem trabalhar?',
+            choices: [
+                { name: 'autonoma', message: 'Autônomo (recomendado): decidem pelo recomendado, se refutam e param só no plano e nos testes' },
+                { name: 'guiada', message: 'Guiado: perguntam a cada decisão' }
+            ]
+        }).run());
     }
     catch {
         console.log('Cancelado.');
@@ -210,8 +230,8 @@ async function main() {
     }
     name = name || 'Usuário';
     tone = tone || 'direto';
-    const result = (0, generate_1.generate)({ envs: selectedEnvs, scope, packs, name, tone, dir: opts.dir, clean: opts.clean });
-    console.log(`\nPronto, ${name}! ${result.agents.length} skills de agentes foram geradas (${packs.join(' + ')}):`);
+    const result = (0, generate_1.generate)({ envs: selectedEnvs, scope, packs, name, tone, dir: opts.dir, clean: opts.clean, autonomy });
+    console.log(`\nPronto, ${name}! ${result.agents.length} skills de agentes foram geradas (${packs.join(' + ')}, modo ${autonomy === 'guiada' ? 'guiado' : 'autônomo'}):`);
     for (const pack of packs) {
         const ids = result.agents.filter(a => a.id.startsWith(`agent-wsmmga-${pack}-`)).map(a => a.id);
         console.log(`  ${pack}: ${ids.join(', ')}`);

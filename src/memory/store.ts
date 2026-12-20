@@ -150,7 +150,7 @@ export function findMemory(repo: RepoInfo, id: string): Memory | undefined {
   return loadMemories(repo).memories.find(m => m.id === id);
 }
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
   return text
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')

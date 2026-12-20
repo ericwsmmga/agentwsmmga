@@ -178,6 +178,24 @@ O segredo do sucesso do ecossistema é o fluxo de trabalho imutável. Para o tim
 5. **Certificação (QA - T-800):** O código teoricamente está perfeito? O QA vai tentar quebrar de todas as formas possíveis e garantir que a cobertura de testes é real.
 6. **Entrega (Commit - Doc Brown):** Tudo passou? Chame o Especialista de Versionamento. Ele vai gerar as mensagens de commit semânticas (`feat:`, `fix:`, `chore:`), organizar a branch no padrão e registrar a mudança na linha do tempo imutável.
 
+#### Modo autônomo (padrão)
+
+As personas trabalham em **modo autônomo**: decidem pela própria recomendação, passam a demanda umas para as outras **na mesma conversa** e só param em dois pontos:
+
+1. **Parada 1, plano e arquitetura** (antes de qualquer código): o plano, a arquitetura, as decisões que tomaram sozinhas (com o motivo, a alternativa descartada e quem recomendou), as refutações e as pendências. Se discordar de algo, é só dizer; nada é implementado antes do seu ok.
+2. **Parada 2, testes** (depois de implementar e revisar): o que foi feito e a pergunta se segue para os testes.
+
+Em toda passagem há **refutação**: quem recebe questiona antes de aceitar (até 5 objeções, no máximo 2 rodadas), verificando a fonte em vez de só argumentar. Toda afirmação de fato cita a fonte (`arquivo:linha`, doc, memória, comando, link); o que não tiver fonte é marcado como suposição e não vira decisão. Apagar dados, dependência nova, download de asset, segredos e mudança de decisão aprovada nunca são decididos sozinhos: vão como pendência para a parada 1.
+
+A demanda vive num **plano em arquivo**, versionado com o código, que cada persona lê em vez do histórico da conversa:
+```bash
+agentwsmmga plan new --title "Login com Google" --pack software   # cria .agentwsmmga/plans/<id>.md
+agentwsmmga plan list                                              # planos e a fase de cada um
+agentwsmmga plan get <id>
+agentwsmmga plan phase <id> parada-1                               # refinamento, parada-1, implementacao, revisao, parada-2, testes, concluido
+```
+As decisões automáticas viram memórias `proposed` com as tags `auto` e `plan:<id>` (`memory add ... --auto --plan <id>`), e o seu ok na parada 1 aprova todas de uma vez (`agentwsmmga memory approve --plan <id>`). Prefere o jeito antigo, perguntando a cada passo? Gere com `--autonomia guiada` (ou escolha "Guiado" no painel). O `agentwsmmga update` mantém o modo de cada instalação. Detalhes em [docs/proposta-modo-autonomo.md](docs/proposta-modo-autonomo.md).
+
 ## 🎮 Pack Games
 
 Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). É um time completo, separado do pack software, com foco em ser assertivo, não perder contexto entre sessões, salvar decisões de design reutilizáveis e gastar o mínimo de tokens.

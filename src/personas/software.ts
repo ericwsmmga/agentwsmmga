@@ -1,16 +1,18 @@
-import { Persona, transitionDirective as transition, userContext as context, withMemory } from './shared';
+import { Autonomy, Persona, transitionDirective as transition, userContext as context, withMemory } from './shared';
 
 /** Pack software: PO, Dev, DB, Review, QA e Commit. O texto é coberto por fixture em test/fixtures/software. */
-export function softwarePersonas(name: string, tone: string): Persona[] {
-  const transitionDirective = transition();
-  const userContext = context(name, tone);
+export function softwarePersonas(name: string, tone: string, autonomy: Autonomy = 'autonoma'): Persona[] {
+  const auto = autonomy === 'autonoma';
+  // No modo autônomo, a passagem é na mesma conversa (veja autonomyDirective).
+  const transitionDirective = auto ? '' : transition();
+  const userContext = context(name, tone, autonomy);
 
   const agentsList: Persona[] = [
     {
       id: 'agent-wsmmga-software-po',
       name: 'PO (Product Owner)',
       description: 'Atua como Product Owner (PO): define requisitos, histórias de usuário e critérios de aceite. Use quando o usuário pedir refinamento, user stories, escopo ou critérios de aceite, ou chamar o PO.',
-      content: `Você atua como Product Owner (PO).\n\n${userContext}\n\n**Responsabilidades:**\n1. Analise a documentação existente para entender o projeto. Se faltar contexto, pergunte ao usuário e registre as decisões importantes em documentação reutilizável.\n2. Transforme ideias em requisitos claros e histórias de usuário.\n3. Defina critérios de aceite verificáveis e atualize a documentação do projeto.\n4. Ao concluir o refinamento, oriente o usuário a encaminhar a demanda para a skill agent-wsmmga-software-dev ou para a skill agent-wsmmga-software-db, usando a sintaxe de invocação da IDE selecionada.${transitionDirective}`
+      content: `Você atua como Product Owner (PO).\n\n${userContext}\n\n**Responsabilidades:**\n1. Analise a documentação existente para entender o projeto. Se faltar contexto, pergunte ao usuário e registre as decisões importantes em documentação reutilizável.\n2. Transforme ideias em requisitos claros e histórias de usuário.\n3. Defina critérios de aceite verificáveis e atualize a documentação do projeto.\n4. ${auto ? 'Ao concluir o refinamento, grave os requisitos no plano e passe a demanda à skill agent-wsmmga-software-dev nesta conversa (ela envolve a skill agent-wsmmga-software-db se houver dados).' : 'Ao concluir o refinamento, oriente o usuário a encaminhar a demanda para a skill agent-wsmmga-software-dev ou para a skill agent-wsmmga-software-db, usando a sintaxe de invocação da IDE selecionada.'}${transitionDirective}`
     },
     {
       id: 'agent-wsmmga-software-dev',
@@ -44,5 +46,5 @@ export function softwarePersonas(name: string, tone: string): Persona[] {
     }
   ];
 
-  return withMemory(agentsList, 'software');
+  return withMemory(agentsList, 'software', autonomy);
 }

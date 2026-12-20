@@ -41,6 +41,7 @@ exports.resolveRepo = resolveRepo;
 exports.parseMemoryFile = parseMemoryFile;
 exports.loadMemories = loadMemories;
 exports.findMemory = findMemory;
+exports.slugify = slugify;
 exports.memoryFingerprint = memoryFingerprint;
 exports.findSimilar = findSimilar;
 exports.addMemory = addMemory;

@@ -3,6 +3,7 @@ import * as path from 'path';
 import { Environment, Scope, generate } from '../generate';
 import { globalBaseDir } from '../memory/store';
 import { Pack, toPack } from '../packs';
+import { Autonomy, autonomyFromLabel } from '../personas';
 import { scanInstalled } from '../server/scan';
 
 /** Uma instalação de um pack num destino: mesmo escopo, mesma pasta, mesmo pack. */
@@ -15,6 +16,8 @@ export interface Installation {
   /** Lidos do "Contexto do Usuário" das skills instaladas; vazios se não deu para ler. */
   name?: string;
   tone?: string;
+  /** Modo lido das skills; undefined nas geradas antes dos modos (o update usa o padrão, autônomo). */
+  autonomy?: Autonomy;
 }
 
 export interface UpdateReport {
@@ -32,10 +35,11 @@ export interface UpdateReport {
 export const KEEP_BACKUPS = 5;
 
 /** Lê nome e tom da seção "Contexto do Usuário" de uma skill gerada. */
-export function readUserContext(content: string): { name?: string; tone?: string } {
+export function readUserContext(content: string): { name?: string; tone?: string; autonomy?: Autonomy } {
   const name = /^- Nome: (.+)$/m.exec(content)?.[1].trim();
   const tone = /^- Tom de voz: (.+)$/m.exec(content)?.[1].trim();
-  return { name: name || undefined, tone: tone || undefined };
+  const autonomy = autonomyFromLabel(/^- Modo: (.+)$/m.exec(content)?.[1]);
+  return { name: name || undefined, tone: tone || undefined, ...(autonomy ? { autonomy } : {}) };
 }
 
 function mostCommon(values: (string | undefined)[]): string | undefined {
@@ -59,7 +63,7 @@ function read(file: string): string | undefined {
  * tom que já estão nas skills dele, para gerar de novo sem misturar o nome de um pack no outro.
  */
 export function findInstallations(home: string, projects: string[]): Installation[] {
-  const groups = new Map<string, Installation & { contexts: { name?: string; tone?: string }[] }>();
+  const groups = new Map<string, Installation & { contexts: { name?: string; tone?: string; autonomy?: Autonomy }[] }>();
   for (const agent of scanInstalled(home, projects)) {
     const pack = agent.kind === 'skill' && !agent.legacy ? toPack(agent.pack) : undefined;
     if (!pack) continue;
@@ -73,7 +77,8 @@ export function findInstallations(home: string, projects: string[]): Installatio
     ...g,
     envs: [...g.envs].sort(),
     name: mostCommon(contexts.map(c => c.name)),
-    tone: mostCommon(contexts.map(c => c.tone))
+    tone: mostCommon(contexts.map(c => c.tone)),
+    autonomy: mostCommon(contexts.map(c => c.autonomy)) as Autonomy | undefined
   }));
 }
 
@@ -154,6 +159,7 @@ export function updateSkills(home: string, installs: Installation[], backupRoot 
       packs: [i.pack],
       name: i.name!,
       tone: i.tone!,
+      autonomy: i.autonomy,
       dir: i.scope === 'project' ? i.location : undefined,
       home
     });
