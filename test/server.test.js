@@ -138,7 +138,7 @@ test('readActivity extrai só chamadas do agentwsmmga, com pack, sessão ativa e
 test('scanInstalled lista skills e subagentes por escopo, pack e ambiente, marcando nomes antigos', async () => {
   const gen = await call('POST', '/api/generate', { body: { envs: ['claude-code', 'codex'], packs: ['games'], scope: 'project', dir: project, name: 'Eric', tone: 'direto' } });
   assert.equal(gen.status, 200, gen.text);
-  assert.equal(gen.json.agents.length, 12);
+  assert.equal(gen.json.agents.length, 16);
   assert.equal(gen.json.subagentsDir, path.join(project, '.claude', 'agents'));
 
   const legacy = path.join(home, '.claude', 'skills', 'agent-wsmmga-dev');
@@ -151,7 +151,7 @@ test('scanInstalled lista skills e subagentes por escopo, pack e ambiente, marca
   assert.equal(gd.scope, 'project');
   assert.equal(gd.pack, 'games');
   assert.deepEqual(gd.envs, ['claude-code']);
-  assert.equal(found.filter(a => a.kind === 'subagent').length, 8);
+  assert.equal(found.filter(a => a.kind === 'subagent').length, 11);
   const old = found.find(a => a.id === 'agent-wsmmga-dev');
   assert.equal(old.legacy, true);
   assert.equal(old.scope, 'global');
@@ -162,7 +162,7 @@ test('GET /api/meta, /api/projects, /api/agents e /api/activity', async () => {
   const meta = await call('GET', '/api/meta');
   assert.equal(meta.json.version, '9.9.9');
   assert.deepEqual(meta.json.packs.map(p => p.id), ['software', 'games']);
-  assert.equal(meta.json.packs[1].agents.length, 12);
+  assert.equal(meta.json.packs[1].agents.length, 16);
 
   const projects = await call('GET', '/api/projects');
   assert.ok(projects.json.some(p => p.dir === project));

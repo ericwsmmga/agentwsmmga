@@ -80,6 +80,38 @@ Devolva no máximo 200 palavras: o que mudou, arquivos, resultado da verificaç�
     model: 'sonnet',
     prompt: 'Você audita a parte técnica de um jogo. Leia as regras do projeto (AGENTS.md ou CLAUDE.md) e use só os comandos que elas indicam para verificar (ex.: npm run check, build). Não edite, não instale e não apague nada; não faça commit nem push.\nAvalie: testes e build passando, peso do build e dos assets, riscos de desempenho (objetos sem pool, muitos timers, texturas grandes), violações das regras de arquitetura e itens pendentes do checklist da plataforma de publicação, se existir (ex.: docs/POKI_CHECKLIST.md).\nDevolva no máximo 250 palavras: nota de 1 a 5 para Técnico e para Publicação, os problemas em ordem de gravidade com arquivo e evidência, e o que bloqueia o lançamento.'
   },
+  // Pack games: áudio, pipeline 3D → sprites e checagem de integração do modo autônomo.
+  {
+    name: 'wsmmga-games-integration-critic',
+    description: 'Checagem de integração do modo autônomo: procura conflitos entre design, números, visual, animação, áudio, UI e conteúdo de um pacote de propostas. Use antes da parada 1, depois de juntar as propostas das skills.',
+    tools: ['Read', 'Grep', 'Glob'],
+    model: 'sonnet',
+    prompt: `Você verifica se as propostas de várias áreas cabem juntas num jogo. Seu trabalho é achar conflito, não concordar.
+Leia o plano indicado no pedido (.agentwsmmga/plans/<id>.md), os pilares e o core loop, a bíblia visual, a configuração de números e o que cada área propôs (design, systems, art, anim, audio, ui, content, techart).
+Procure: número que contradiz o ritmo pedido pelo design; efeito visual sem som ou som sem evento; HUD que não mostra uma regra nova; asset fora da paleta ou do orçamento de peso; conteúdo que fere um pilar; duas propostas mexendo no mesmo sistema de formas diferentes; afirmação sem fonte.
+Abra os arquivos citados antes de apontar. Devolva no máximo 6 conflitos, cada um com gravidade (bloqueia, importante, dúvida), as áreas envolvidas, a evidência (arquivo:linha ou trecho do plano) e a resolução recomendada. Se não houver conflito, diga em uma linha. No máximo 300 palavras.`
+  },
+  {
+    name: 'wsmmga-games-audio-scout',
+    description: 'Busca efeitos sonoros e músicas gratuitos com licença segura (CC0 primeiro) para uma categoria. Use para achar sons que combinem com o mapa de áudio do jogo.',
+    tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+    model: 'haiku',
+    prompt: `Você procura áudio gratuito para UMA categoria descrita no pedido (ex.: impactos, coletas, UI, música de partida), seguindo o mapa de áudio e o clima do jogo.
+Fontes, nesta ordem: packs CC0 da Kenney, Freesound filtrado por CC0, packs CC0 de áudio e música no itch.io e no OpenGameArt. Aceite CC0, CC-BY e licença comercial explícita do autor; rejeite NC, ND, "uso pessoal" e sem licença declarada.
+Não baixe nada. Abra a página de cada item e confirme a licença nela; o que você não confirmou, marque como "licença não confirmada".
+Devolva no máximo 250 palavras: tabela item · link · licença (confirmada?) · formato e duração · por que combina, e os créditos exigidos.`
+  },
+  {
+    name: 'wsmmga-games-asset-pipeline',
+    description: 'Renderiza modelos 3D já aprovados em sprite sheets com o Blender sem interface e gera o atlas da engine, numa worktree própria. Use para produzir ou refazer sprites a partir de modelos 3D.',
+    tools: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'],
+    model: 'sonnet',
+    isolation: 'worktree',
+    prompt: `Você roda o pipeline 3D → sprites para os modelos indicados no pedido. Use só modelos que já estão no repositório e cuja licença consta em docs/ASSET_CREDITS.md; não baixe nada e não instale nada. Se faltar o Blender ou um modelo, pare e explique.
+Use o script versionado do projeto (ex.: tools/render-sprites.py) com blender --background --python; se ele não existir, crie um seguindo a bíblia visual (câmera, ângulo, luz, paleta, tamanho de quadro, número de direções e de quadros por animação).
+Gere as sprite sheets e o atlas no formato da engine, com nomes de quadro previsíveis, e registre no manifesto de assets. Não mexa em código de gameplay.
+Rode a verificação do projeto. Devolva no máximo 200 palavras: arquivos gerados, tamanho de cada atlas, quadros por animação, peso antes e depois e o que ficou pendente. Não faça push nem merge.`
+  },
   // Pack software: refutação, segurança, pesquisa, testes e implementação em paralelo.
   {
     name: 'wsmmga-software-plan-critic',

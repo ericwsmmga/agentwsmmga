@@ -36,7 +36,7 @@ function newRepo() {
 }
 
 const SOFTWARE = ['po', 'dev', 'db', 'security', 'devops', 'review', 'qa', 'commit'].map(r => `agent-wsmmga-software-${r}`);
-const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit', 'art', 'anim', 'content', 'sprint', 'audit'].map(r => `agent-wsmmga-games-${r}`);
+const GAMES = ['gd', 'systems', 'playtest', 'dev', 'review', 'qa', 'commit', 'art', 'anim', 'content', 'audio', 'ui', 'techart', 'sprint', 'audit', 'launch'].map(r => `agent-wsmmga-games-${r}`);
 
 /* ---------- Packs e nomes ---------- */
 
@@ -85,7 +85,8 @@ test('modo guiado: sem as regras do autônomo e com a Diretiva de Transição', 
 test('no games, o GD orquestra: dispara os subagentes num passo e passa pela checagem de integração', () => {
   const gd = renderSkill(buildAgents('Eric', 'direto', ['games']).find(a => a.id === 'agent-wsmmga-games-gd'));
   assert.match(gd, /Num único passo/);
-  assert.match(gd, /wsmmga-games-design-critic` para a checagem de integração/);
+  assert.match(gd, /wsmmga-games-integration-critic` para a checagem de integração/);
+  assert.match(gd, /`agent-wsmmga-games-audio`, `agent-wsmmga-games-ui`/);
   assert.match(gd, /subagente não chama subagente/);
   assert.match(gd, /Você decide pelo recomendado/);
   assert.doesNotMatch(gd, /O usuário toma todas as decisões de design/);
@@ -95,10 +96,10 @@ test('pack games é um time completo com o prefixo agent-wsmmga-games-', () => {
   assert.deepEqual(ids(buildAgents('Eric', 'direto', ['games'])), GAMES);
 });
 
-test('os dois packs juntos geram 20 personas separadas, sem nomes repetidos', () => {
+test('os dois packs juntos geram 24 personas separadas, sem nomes repetidos', () => {
   const all = ids(buildAgents('Eric', 'direto', ['software', 'games']));
-  assert.equal(all.length, 20);
-  assert.equal(new Set(all).size, 20);
+  assert.equal(all.length, 24);
+  assert.equal(new Set(all).size, 24);
   assert.deepEqual(all, [...SOFTWARE, ...GAMES]);
 });
 
@@ -192,8 +193,8 @@ test('subagentes wsmmga-games-* só saem com claude-code + games, sem os do soft
   assert.equal(result.status, 0, result.stderr);
   const agentsDir = path.join(both, '.claude', 'agents');
   assert.deepEqual(fs.readdirSync(agentsDir).sort(), [
-    'wsmmga-games-asset-scout.md', 'wsmmga-games-content-ideator.md', 'wsmmga-games-design-critic.md',
-    'wsmmga-games-playtest-critic.md', 'wsmmga-games-polish-implementer.md', 'wsmmga-games-researcher.md',
+    'wsmmga-games-asset-pipeline.md', 'wsmmga-games-asset-scout.md', 'wsmmga-games-audio-scout.md', 'wsmmga-games-content-ideator.md', 'wsmmga-games-design-critic.md',
+    'wsmmga-games-integration-critic.md', 'wsmmga-games-playtest-critic.md', 'wsmmga-games-polish-implementer.md', 'wsmmga-games-researcher.md',
     'wsmmga-games-tech-auditor.md', 'wsmmga-games-visual-critic.md'
   ]);
   const implementer = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-polish-implementer.md'), 'utf8');
@@ -209,7 +210,7 @@ test('subagentes wsmmga-games-* só saem com claude-code + games, sem os do soft
   const gemini = tmpDir();
   runCli(['--env', 'gemini', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', gemini]);
   assert.equal(fs.existsSync(path.join(gemini, '.claude', 'agents')), false);
-  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 12);
+  assert.equal(fs.readdirSync(path.join(gemini, '.gemini', 'skills')).length, 16);
 });
 
 test('gerar de novo remove só as skills e subagentes com os nomes antigos gerados pelo agentwsmmga', () => {
@@ -261,8 +262,8 @@ test('uninstall remove tudo do agentwsmmga do destino, e só o que foi gerado po
   assert.deepEqual(legacyOnly, []);
 
   const removed = uninstall({ scope: 'project', dir });
-  // 20 skills x 3 pastas (claude, agents, gemini) - 1 com arquivo extra + 13 subagentes (8 games + 5 software)
-  assert.equal(removed.length, 20 * 3 - 1 + 13);
+  // 24 skills x 3 pastas (claude, agents, gemini) - 1 com arquivo extra + 16 subagentes (11 games + 5 software)
+  assert.equal(removed.length, 24 * 3 - 1 + 16);
   assert.deepEqual(fs.readdirSync(skills).sort(), ['agent-wsmmga-software-dev', 'minha-skill']);
   assert.deepEqual(fs.readdirSync(agents), ['wsmmga-meu.md']);
   assert.deepEqual(fs.readdirSync(path.join(dir, '.agents', 'skills')), []);
@@ -273,7 +274,7 @@ test('generate com clean reinstala do zero: tira o pack que não foi marcado', (
   const dir = tmpDir();
   generate({ envs: ['claude-code'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
   const result = generate({ envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir, clean: true });
-  assert.equal(result.removed.length, 20 + 13);
+  assert.equal(result.removed.length, 24 + 16);
   const skills = fs.readdirSync(path.join(dir, '.claude', 'skills'));
   assert.equal(skills.length, 8);
   assert.ok(skills.every(s => s.startsWith('agent-wsmmga-software-')));
@@ -281,7 +282,7 @@ test('generate com clean reinstala do zero: tira o pack que não foi marcado', (
 
   const out = runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', dir, '--clean']);
   assert.match(out.stdout, /Reinstalação limpa: 13 skill/);
-  assert.equal(fs.readdirSync(path.join(dir, '.claude', 'skills')).length, 12);
+  assert.equal(fs.readdirSync(path.join(dir, '.claude', 'skills')).length, 16);
 });
 
 test('pack software gera os 5 subagentes wsmmga-software-* com o mínimo de ferramentas', () => {
@@ -327,6 +328,49 @@ test('Segurança e DevOps: papéis, limites e lugar no fluxo do Dev', () => {
   assert.match(byId['agent-wsmmga-software-po'], /brainstorming curto/);
   assert.ok(profileFor('software-security'));
   assert.ok(profileFor('software-devops'));
+});
+
+test('games: Áudio, UI, Arte técnica e 3D e Lançamento, com licenças seguras e refutação', () => {
+  const byId = Object.fromEntries(buildAgents('Eric', 'direto', ['games']).map(a => [a.id, renderSkill(a)]));
+  const audio = byId['agent-wsmmga-games-audio'];
+  assert.match(audio, /Mapa de áudio/);
+  assert.match(audio, /wsmmga-games-audio-scout/);
+  assert.match(audio, /desbloqueio de áudio do navegador/);
+  assert.match(audio, /todo efeito visual de impacto tem som/);
+  const ui = byId['agent-wsmmga-games-ui'];
+  assert.match(ui, /HUD/);
+  assert.match(ui, /44 px/);
+  assert.match(ui, /cada regra nova aparece na tela/);
+  const techart = byId['agent-wsmmga-games-techart'];
+  assert.match(techart, /Kenney, Quaternius/);
+  assert.match(techart, /TRELLIS\.2 \(licença MIT\)/);
+  assert.match(techart, /Não use Meshy, Tripo nem Hunyuan3D/);
+  assert.match(techart, /blender --background --python/);
+  assert.match(techart, /wsmmga-games-asset-pipeline/);
+  const launch = byId['agent-wsmmga-games-launch'];
+  assert.match(launch, /POKI_CHECKLIST/);
+  assert.match(launch, /Publicar ou enviar para a plataforma é sempre do usuário/);
+  // Melhorias nas skills que já existiam.
+  assert.match(byId['agent-wsmmga-games-anim'], /Animação 2D com esqueleto/);
+  assert.match(byId['agent-wsmmga-games-anim'], /Animação vinda do 3D/);
+  assert.match(byId['agent-wsmmga-games-art'], /modelos 3D CC0 da Quaternius/);
+  assert.match(byId['agent-wsmmga-games-playtest'], /Playtest automático/);
+  const audit = byId['agent-wsmmga-games-audit'];
+  assert.match(audit, /wsmmga-games-integration-critic/);
+  assert.match(audit, /Visual, Áudio, UI, Conteúdo/);
+  for (const id of ['games-audio', 'games-ui', 'games-techart', 'games-launch']) assert.equal(profileFor(id).pack, 'games');
+});
+
+test('subagentes novos do games: integration-critic só lê, audio-scout não baixa, asset-pipeline roda isolado', () => {
+  const dir = tmpDir();
+  generate({ envs: ['claude-code'], scope: 'project', packs: ['games'], name: 'Eric', tone: 'direto', dir });
+  const read = name => fs.readFileSync(path.join(dir, '.claude', 'agents', `${name}.md`), 'utf8');
+  assert.match(read('wsmmga-games-integration-critic'), /tools: Read, Grep, Glob\nmodel: sonnet\n---/);
+  assert.match(read('wsmmga-games-audio-scout'), /tools: Read, Grep, Glob, WebSearch, WebFetch\nmodel: haiku\n---/);
+  assert.match(read('wsmmga-games-audio-scout'), /Não baixe nada/);
+  const pipeline = read('wsmmga-games-asset-pipeline');
+  assert.match(pipeline, /isolation: worktree\n---/);
+  assert.match(pipeline, /não baixe nada e não instale nada/);
 });
 
 test('generate no escopo global usa o home informado e valida as entradas', () => {
