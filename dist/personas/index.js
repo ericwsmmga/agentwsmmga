@@ -19,7 +19,7 @@ var packs_2 = require("../packs");
 Object.defineProperty(exports, "PACKS", { enumerable: true, get: function () { return packs_2.PACKS; } });
 Object.defineProperty(exports, "packOf", { enumerable: true, get: function () { return packs_2.packOf; } });
 exports.PACK_LABELS = {
-    software: 'Software (PO, Dev, DB, Review, QA, Commit)',
+    software: 'Software (PO, Dev, DB, Segurança, DevOps, Review, QA, Commit)',
     games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit)'
 };
 /** Ids das skills da versão anterior (sem o pack no nome), removidos ao gerar de novo. */

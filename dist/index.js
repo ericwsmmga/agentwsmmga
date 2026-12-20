@@ -62,7 +62,8 @@ function printHelp() {
     console.log('  --clean                Reinstalação limpa: remove tudo do agentwsmmga no destino antes de gerar');
     console.log(`  --autonomia <modo>     ${personas_1.AUTONOMY_MODES.join(' ou ')} (padrão: autonoma). Autônomo: decidem pelo recomendado, se refutam e param só no plano e nos testes; guiado: perguntam a cada passo\n`);
     console.log('Packs:');
-    console.log('  software   agent-wsmmga-software-{po, dev, db, review, qa, commit}');
+    console.log('  software   agent-wsmmga-software-{po, dev, db, security, devops, review, qa, commit}');
+    console.log('             (no Claude Code, também gera os subagentes wsmmga-software-* em .claude/agents/)');
     console.log('  games      agent-wsmmga-games-{gd, systems, playtest, dev, review, qa, commit}');
     console.log('             (no Claude Code, também gera os subagentes wsmmga-games-* em .claude/agents/)\n');
     console.log('Comandos de memória e contexto:');
@@ -242,7 +243,7 @@ async function main() {
         }
     }
     if (result.subagentsDir) {
-        console.log(`- Subagentes do Claude Code: ${result.subagentsDir}\n    ${personas_1.SUBAGENTS.map(s => s.name).join(', ')}`);
+        console.log(`- Subagentes do Claude Code: ${result.subagentsDir}\n    ${result.subagents.join(', ')}`);
     }
     if (result.removed.length) {
         console.log(opts.clean

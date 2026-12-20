@@ -3,14 +3,14 @@ import { Autonomy, Persona } from './shared';
 import { softwarePersonas } from './software';
 
 export { renderSkill, Persona, Autonomy, AUTONOMY_MODES, isAutonomy, autonomyFromLabel } from './shared';
-export { SUBAGENTS, LEGACY_SUBAGENTS, renderSubagent } from './subagents';
+export { SUBAGENTS, LEGACY_SUBAGENTS, Subagent, renderSubagent } from './subagents';
 
 import { PACKS, Pack, toPack } from '../packs';
 
 export { PACKS, Pack, packOf } from '../packs';
 
 export const PACK_LABELS: Record<Pack, string> = {
-  software: 'Software (PO, Dev, DB, Review, QA, Commit)',
+  software: 'Software (PO, Dev, DB, Segurança, DevOps, Review, QA, Commit)',
   games: 'Games (Game Designer, Sistemas, Playtest, Dev, Review, QA, Commit)'
 };
 

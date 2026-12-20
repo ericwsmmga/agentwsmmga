@@ -20,16 +20,28 @@ O ambiente de desenvolvimento não precisa ser chato! Nossos agentes são progra
 
 Cada agente possui não apenas uma função técnica, mas também um "personagem" que dita seu tom e personalidade nas conversas. Embora tragam uma pitada de cultura pop para deixar o ambiente leve, eles são **diretos e focados**, sem enrolação ou jogar conversa fora.
 
-O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (6 personas, padrão) e **games** (12 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 18 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
+O gerador cria as skills dos packs escolhidos. Cada pack é um time completo e separado, com o pack no nome da skill (`agent-wsmmga-<pack>-<papel>`): **software** (8 personas, padrão) e **games** (12 personas; veja [Pack Games](#-pack-games)). Com os dois packs são 20 skills, e um pack nunca mistura personas, contexto ou memórias com o outro. No **Codex (app ou extensão do VS Code)**, digite `/skills` para listar e invoque com `$agent-wsmmga-software-po`. No **Claude Code** (CLI, app ou extensão do VS Code), invoque com `/agent-wsmmga-software-po` ou peça em linguagem natural. No **Gemini CLI / Gemini Code Assist**, confira com `/skills list`; o Gemini ativa a skill pela descrição. No **Antigravity**, as skills são ativadas pela descrição.
 
 Pack **software**:
 
 *   **`agent-wsmmga-software-po` (Product Owner - Professor Xavier):** Extrai requisitos de negócio, cria histórias de usuário e estabelece critérios de aceite.
 *   **`agent-wsmmga-software-dev` (Dev Senior - Neo):** Implementa requisitos com clareza arquitetural, segurança e foco em testes.
 *   **`agent-wsmmga-software-db` (Especialista BD - A Oráculo):** Modela dados, consultas e decisões de persistência.
+*   **`agent-wsmmga-software-security` (Segurança - Trinity):** Modelo de ameaças (STRIDE e riscos de IA), OWASP Top 10, segredos, dependências e dados pessoais (LGPD). Achados críticos e altos bloqueiam a entrega; nunca ataca sistemas de terceiros ou de produção.
+*   **`agent-wsmmga-software-devops` (DevOps e Plataforma - Scotty):** CI/CD, release, ambientes, deploy e rollback, observabilidade e infraestrutura como código. Deploy e mudança de infraestrutura real sempre pedem o seu ok.
 *   **`agent-wsmmga-software-review` (Revisor de Código - Gandalf):** Revisa alterações contra os requisitos, segurança e padrões do projeto.
 *   **`agent-wsmmga-software-qa` (Qualidade - Exterminador T-800):** Planeja validações para fluxos principais, alternativos e cenários de borda.
 *   **`agent-wsmmga-software-commit` (Especialista de Versionamento - Dr. Emmett Brown):** Organiza branches e commits de acordo com os padrões definidos pelo projeto.
+
+No Claude Code, o pack software também gera 5 subagentes em `.claude/agents/`, cada um com o mínimo de ferramentas:
+
+| Subagente | Ferramentas | Para quê |
+| --- | --- | --- |
+| `wsmmga-software-plan-critic` | só leitura | Refuta o plano e a arquitetura antes da parada 1 |
+| `wsmmga-software-security-auditor` | leitura + comandos | Varre dependências, segredos versionados, rotas sem autorização e entrada sem validação |
+| `wsmmga-software-researcher` | leitura + web | Compara bibliotecas, padrões e APIs, sempre com link |
+| `wsmmga-software-test-runner` | leitura + comandos | Roda testes, lint e build e devolve só o resumo e as falhas |
+| `wsmmga-software-implementer` | edição, numa worktree própria | Implementa tarefas independentes em paralelo |
 
 *(Estes nomes são sugestões e a dinâmica pode ser adaptada conforme a cultura do seu time!)*
 

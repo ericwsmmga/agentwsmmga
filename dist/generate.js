@@ -38,6 +38,7 @@ exports.isEnvironment = isEnvironment;
 exports.baseDirFor = baseDirFor;
 exports.skillRootFor = skillRootFor;
 exports.uninstall = uninstall;
+exports.subagentsFor = subagentsFor;
 exports.generate = generate;
 const fs = __importStar(require("fs"));
 const os = __importStar(require("os"));
@@ -139,7 +140,11 @@ function uninstall(options) {
     subs.forEach(name => removeOurSubagent(agentsDir, name, removed));
     return removed;
 }
-/** Gera as skills (e os subagentes do Claude Code no pack games) e remove os nomes da versão anterior. */
+/** Subagentes dos packs escolhidos. */
+function subagentsFor(packs) {
+    return personas_1.SUBAGENTS.filter(sub => { const pack = (0, personas_1.packOf)(sub.name); return !!pack && packs.includes(pack); });
+}
+/** Gera as skills (e os subagentes do Claude Code de cada pack) e remove os nomes da versão anterior. */
 function generate(options) {
     const { envs, scope, packs } = options;
     if (!envs.length)
@@ -162,17 +167,15 @@ function generate(options) {
             fs.writeFileSync(path.join(targetDir, 'SKILL.md'), (0, personas_1.renderSkill)(agent), 'utf8');
         }
     }
-    // Subagentes nativos só existem no Claude Code e só fazem sentido no pack games.
+    // Subagentes nativos só existem no Claude Code; cada pack gera os seus (wsmmga-<pack>-...).
     let subagentsDir;
-    if (envs.includes('claude-code')) {
-        const agentsDir = path.join(baseDir, '.claude', 'agents');
-        if (packs.includes('games')) {
-            subagentsDir = agentsDir;
-            fs.mkdirSync(subagentsDir, { recursive: true });
-            for (const sub of personas_1.SUBAGENTS) {
-                fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), (0, personas_1.renderSubagent)(sub), 'utf8');
-            }
+    const subagents = subagentsFor(packs);
+    if (envs.includes('claude-code') && subagents.length) {
+        subagentsDir = path.join(baseDir, '.claude', 'agents');
+        fs.mkdirSync(subagentsDir, { recursive: true });
+        for (const sub of subagents) {
+            fs.writeFileSync(path.join(subagentsDir, `${sub.name}.md`), (0, personas_1.renderSubagent)(sub), 'utf8');
         }
     }
-    return { agents, skillRoots, subagentsDir, removed };
+    return { agents, skillRoots, subagentsDir, subagents: subagents.map(sub => sub.name), removed };
 }
