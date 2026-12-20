@@ -1,3 +1,10 @@
+# [1.12.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.11.0...v1.12.0) (2026-12-20)
+
+
+### Features
+
+* modo autônomo com refutação entre personas e planos em arquivo ([fa0f4b1](https://github.com/ericwsmmga/agentwsmmga/commit/fa0f4b1d766475419e608de15baa814f43f78a1c))
+
 # [1.11.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.10.1...v1.11.0) (2026-12-17)
 
 
