@@ -6,8 +6,9 @@ import * as path from 'path';
 // @ts-ignore - enquirer não publica tipos compatíveis com os imports nomeados
 import { Confirm, Input } from 'enquirer';
 import {
-  Installation, UpdateReport, changelogSince, compareVersions, findInstallations, rollback, updateSkills
+  Installation, UpdateReport, changelogSince, compareVersions, envGroups, findInstallations, leftOutProjects, rollback, updateSkills
 } from '../update/core';
+import { readActivity } from '../server/activity';
 import { parseArgs, splitList } from './args';
 
 export const REPO = 'ericwsmmga/agentwsmmga';
@@ -40,12 +41,26 @@ export interface Latest {
   changelog?: string;
 }
 
+/** Versão do release do GitHub; só aceita x.y.z, porque ela vai para a URL e, no Windows, para o shell do npm. */
+export function releaseVersion(data: any): string | undefined {
+  const match = /^v?(\d+\.\d+\.\d+)$/.exec(String(data?.tag_name ?? ''));
+  return match?.[1];
+}
+
+/**
+ * Como chamar o npm. No Windows ele é npm.cmd, e o Node (desde 18.20/20.12) só roda .cmd com shell;
+ * por isso os argumentos são só constantes e a versão validada por releaseVersion.
+ */
+export function npmInvocation(platform: NodeJS.Platform = process.platform): { command: string; shell: boolean } {
+  return platform === 'win32' ? { command: 'npm.cmd', shell: true } : { command: 'npm', shell: false };
+}
+
 export async function fetchLatest(): Promise<Latest | undefined> {
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
     if (!res.ok) return undefined;
-    const data: any = await res.json();
-    if (!data.tag_name) return undefined;
+    const version = releaseVersion(await res.json());
+    if (!version) return undefined;
     let changelog: string | undefined;
     try {
       const raw = await fetch(`https://raw.githubusercontent.com/${REPO}/main/CHANGELOG.md`);
@@ -53,7 +68,7 @@ export async function fetchLatest(): Promise<Latest | undefined> {
     } catch {
       // sem changelog: segue só com a versão
     }
-    return { version: String(data.tag_name).replace(/^v/, ''), changelog };
+    return { version, changelog };
   } catch {
     return undefined;
   }
@@ -74,7 +89,26 @@ const tilde = (p: string) => p.startsWith(os.homedir()) ? '~' + p.slice(os.homed
 function describe(i: Installation): string {
   const where = i.scope === 'global' ? 'global' : `projeto ${tilde(i.location)}`;
   const who = (i.name && i.tone ? `${i.name}, tom ${i.tone}` : 'nome ou tom não encontrado') + `, modo ${i.autonomy === 'guiada' ? 'guiado' : 'autônomo'}`;
-  return `${i.pack} · ${where} · ${i.envs.join(', ')} · ${who}`;
+  return `${i.pack} · ${where} · ${envGroups(i, os.homedir()).join(', ')} · ${who}`;
+}
+
+/** Aviso das instalações de projeto que este update não vai tocar. */
+function printLeftOut(leftOut: Installation[], out: (msg: string) => void) {
+  if (!leftOut.length) return;
+  const dirs = [...new Set(leftOut.map(i => i.location))];
+  out(`\n⚠️  ${dirs.length} projeto(s) com skills do agentwsmmga ficaram de fora (o update só pega o global, a pasta atual e --dir):`);
+  for (const d of dirs) out(`  - ${tilde(d)}`);
+  out(`  Para incluir: agentwsmmga update --dir ${dirs.map(d => JSON.stringify(d)).join(',')}`);
+}
+
+/** Projetos vistos nos logs do Claude Code nos últimos 30 dias (os mesmos que o painel conhece). */
+async function knownProjects(): Promise<string[]> {
+  try {
+    const claudeHome = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+    return (await readActivity({ claudeHome, days: 30 })).projects;
+  } catch {
+    return [];
+  }
 }
 
 function printReport(r: UpdateReport) {
@@ -111,7 +145,8 @@ async function fillMissing(installs: Installation[], yes: boolean): Promise<void
 
 /** Caminho do index.js da instalação global, para rodar o código novo depois do npm install. */
 export function installedBin(): string | undefined {
-  const res = spawnSync('npm', ['root', '-g'], { encoding: 'utf8' });
+  const npm = npmInvocation();
+  const res = spawnSync(npm.command, ['root', '-g'], { encoding: 'utf8', shell: npm.shell });
   if (res.status !== 0) return undefined;
   const bin = path.join(res.stdout.trim(), 'agentwsmmga', 'dist', 'index.js');
   return fs.existsSync(bin) ? bin : undefined;
@@ -122,14 +157,18 @@ type Stdio = 'inherit' | (number | 'inherit')[];
 /** Rede, processos e caminho do binário: injetáveis para os testes. */
 export interface UpdateDeps {
   fetchLatest: () => Promise<Latest | undefined>;
-  run: (command: string, args: string[], stdio: Stdio) => { status: number | null };
+  run: (command: string, args: string[], stdio: Stdio, shell?: boolean) => { status: number | null };
   installedBin: () => string | undefined;
+  knownProjects: () => Promise<string[]>;
+  platform: NodeJS.Platform;
 }
 
 const defaultDeps: UpdateDeps = {
   fetchLatest,
-  run: (command, args, stdio) => spawnSync(command, args, { stdio }),
-  installedBin
+  run: (command, args, stdio, shell = false) => spawnSync(command, args, { stdio, shell }),
+  installedBin,
+  knownProjects,
+  platform: process.platform
 };
 
 export async function runUpdate(args: string[], currentVersion: string, overrides: Partial<UpdateDeps> = {}) {
@@ -164,6 +203,7 @@ export async function runUpdate(args: string[], currentVersion: string, override
   };
 
   const installs = findInstallations(home, projects);
+  const leftOut = leftOutProjects(home, projects, await deps.knownProjects());
   const skillsOnly = parsed.booleans.has('skills-only');
   const latest = skillsOnly ? undefined : await deps.fetchLatest();
   const behind = !!latest && compareVersions(latest.version, currentVersion) > 0;
@@ -172,7 +212,7 @@ export async function runUpdate(args: string[], currentVersion: string, override
   if (parsed.booleans.has('check')) {
     if (json) {
       return console.log(JSON.stringify({
-        current: currentVersion, latest: latest?.version ?? null, behind, notes, installations: installs
+        current: currentVersion, latest: latest?.version ?? null, behind, notes, installations: installs, leftOut
       }, null, 2));
     }
     console.log(`Versão instalada: v${currentVersion}`);
@@ -180,6 +220,7 @@ export async function runUpdate(args: string[], currentVersion: string, override
     if (notes) console.log(`\nNovidades:\n${notes}`);
     console.log(installs.length ? '\nInstalações encontradas:' : '\nNenhuma skill do agentwsmmga encontrada.');
     installs.forEach(i => console.log(`  - ${describe(i)}`));
+    printLeftOut(leftOut, console.log);
     return;
   }
 
@@ -196,7 +237,8 @@ export async function runUpdate(args: string[], currentVersion: string, override
         return;
       }
       const tarball = tarballFor(latest.version);
-      const install = deps.run('npm', ['install', '-g', tarball], json ? [0, 2, 2] : 'inherit');
+      const npm = npmInvocation(deps.platform);
+      const install = deps.run(npm.command, ['install', '-g', tarball], json ? [0, 2, 2] : 'inherit', npm.shell);
       if (install.status !== 0) {
         const message = `A instalação falhou. Rode você mesmo: npm install -g ${tarball}`;
         if (json) console.log(JSON.stringify({ ok: false, message }, null, 2));
@@ -216,6 +258,7 @@ export async function runUpdate(args: string[], currentVersion: string, override
   }
 
   if (!installs.length) {
+    printLeftOut(leftOut, json ? console.error : console.log);
     if (json) return console.log(JSON.stringify(null));
     console.log('Nenhuma skill do agentwsmmga encontrada para gerar de novo. Gere com: agentwsmmga');
     return;
@@ -225,6 +268,7 @@ export async function runUpdate(args: string[], currentVersion: string, override
     console.log('\nInstalações encontradas:');
     installs.forEach(i => console.log(`  - ${describe(i)}`));
   }
+  printLeftOut(leftOut, json ? console.error : console.log);
   if (!await confirm('Gerar as skills de novo com a versão atual (com backup antes)?', yes)) {
     refuse('Nada foi alterado.');
     return;
