@@ -10,6 +10,8 @@
 - Contexto separado por pack e registrado durante a conversa — `dec-20261216-contexto-separado-por-pack-e-registrado-f0ee`
 - Painel local em React servido por agentwsmmga ui — `dec-20261216-painel-local-em-react-servido-por-agentw-9e9a`
 - Skills separadas por pack no nome — `dec-20261216-skills-separadas-por-pack-no-nome-e05b`
+- [proposta] Cobertura dos packs: segurança, DevOps, áudio, UI, arte técnica 3D e lançamento — `dec-20261220-cobertura-dos-packs-seguranca-devops-aud-4cf2`
+- [proposta] Modo autônomo: decidir pelo recomendado e parar só no plano e nos testes — `dec-20261220-modo-autonomo-decidir-pelo-recomendado-e-66de`
 
 ## Pack software
 

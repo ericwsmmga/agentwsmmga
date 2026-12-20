@@ -79,7 +79,7 @@ export const api = {
   agents: () => request<InstalledAgent[]>('/api/agents'),
   memories: (repo: string) => request<MemoriesResponse>(`/api/memories?repo=${encodeURIComponent(repo)}`),
   setStatus: (repo: string, id: string, status: string) => post<{ id: string; status: string }>('/api/memories/status', { repo, id, status }),
-  generate: (body: { envs: string[]; packs: string[]; scope: string; dir?: string; name: string; tone: string; clean?: boolean }) =>
+  generate: (body: { envs: string[]; packs: string[]; scope: string; dir?: string; name: string; tone: string; clean?: boolean; autonomy?: 'autonoma' | 'guiada' }) =>
     post<{ agents: string[]; skillRoots: string[]; subagentsDir: string | null; removed: string[] }>('/api/generate', body),
   capture: () => request<CaptureStatus>('/api/capture'),
   captureSettings: (body: Partial<CaptureSettings>) => post<CaptureSettings>('/api/capture/settings', body),

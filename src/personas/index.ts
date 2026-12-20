@@ -1,8 +1,8 @@
 import { gamesPersonas } from './games';
-import { Persona } from './shared';
+import { Autonomy, Persona } from './shared';
 import { softwarePersonas } from './software';
 
-export { renderSkill, Persona } from './shared';
+export { renderSkill, Persona, Autonomy, AUTONOMY_MODES, isAutonomy, autonomyFromLabel } from './shared';
 export { SUBAGENTS, LEGACY_SUBAGENTS, renderSubagent } from './subagents';
 
 import { PACKS, Pack, toPack } from '../packs';
@@ -28,12 +28,12 @@ export function parsePacks(value: string | undefined): Pack[] {
   return [...new Set(list)] as Pack[];
 }
 
-const PACK_PERSONAS: Record<Pack, (name: string, tone: string) => Persona[]> = {
+const PACK_PERSONAS: Record<Pack, (name: string, tone: string, autonomy: Autonomy) => Persona[]> = {
   software: softwarePersonas,
   games: gamesPersonas
 };
 
 /** Monta as personas dos packs escolhidos, na ordem pedida. */
-export function buildAgents(name: string, tone: string, packs: Pack[] = ['software']): Persona[] {
-  return [...new Set(packs)].flatMap(pack => PACK_PERSONAS[pack](name, tone));
+export function buildAgents(name: string, tone: string, packs: Pack[] = ['software'], autonomy: Autonomy = 'autonoma'): Persona[] {
+  return [...new Set(packs)].flatMap(pack => PACK_PERSONAS[pack](name, tone, autonomy));
 }

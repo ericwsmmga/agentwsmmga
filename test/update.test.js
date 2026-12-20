@@ -229,3 +229,18 @@ test('instalação que falha devolve o comando para rodar à mão, sem gerar ski
   assert.match(res.message, /refs\/tags\/v1\.11\.0/);
   assert.equal(process.exitCode, 1);
 });
+
+test('update mantém o modo guiado de quem escolheu e leva as skills antigas (sem modo) para o autônomo', () => {
+  generate({ envs: ['claude-code'], scope: 'global', packs: ['games'], name: 'Eric', tone: 'direto', home, autonomy: 'guiada' });
+  generate({ envs: ['claude-code'], scope: 'global', packs: ['software'], name: 'Eric', tone: 'direto', home });
+  // Skill gerada antes dos modos: sem a linha "- Modo:".
+  const po = skill(home, 'agent-wsmmga-software-po');
+  fs.writeFileSync(po, read(po).replace(/\n- Modo: autônomo/, ''));
+  assert.equal(readUserContext(read(po)).autonomy, undefined);
+
+  const found = findInstallations(home, []);
+  assert.equal(found.find(i => i.pack === 'games').autonomy, 'guiada');
+  updateSkills(home, found, backups);
+  assert.match(read(skill(home, 'agent-wsmmga-games-gd')), /- Modo: guiado/);
+  assert.match(read(po), /- Modo: autônomo/);
+});

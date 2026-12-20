@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, SUBAGENTS,
+  Autonomy, LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, SUBAGENTS,
   buildAgents, renderSkill, renderSubagent
 } from './personas';
 
@@ -71,6 +71,8 @@ export interface GenerateOptions {
   home?: string;
   /** Reinstalação limpa: remove tudo do agentwsmmga no destino antes de gerar. */
   clean?: boolean;
+  /** Modo de trabalho das personas. Padrão: autônomo. */
+  autonomy?: Autonomy;
 }
 
 export interface GenerateResult {
@@ -154,7 +156,7 @@ export function generate(options: GenerateOptions): GenerateResult {
   if (!packs.length) throw new Error('Selecione pelo menos um pack.');
 
   const baseDir = baseDirFor(scope, options.dir, options.home);
-  const agents = buildAgents(options.name || 'Usuário', options.tone || 'direto', packs);
+  const agents = buildAgents(options.name || 'Usuário', options.tone || 'direto', packs, options.autonomy ?? 'autonoma');
   // Nomes antigos saem de todas as pastas de ambiente do destino, não só das que estão sendo geradas.
   const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean });
 

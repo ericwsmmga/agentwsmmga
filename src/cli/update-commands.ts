@@ -73,7 +73,7 @@ const tilde = (p: string) => p.startsWith(os.homedir()) ? '~' + p.slice(os.homed
 
 function describe(i: Installation): string {
   const where = i.scope === 'global' ? 'global' : `projeto ${tilde(i.location)}`;
-  const who = i.name && i.tone ? `${i.name}, tom ${i.tone}` : 'nome ou tom não encontrado';
+  const who = (i.name && i.tone ? `${i.name}, tom ${i.tone}` : 'nome ou tom não encontrado') + `, modo ${i.autonomy === 'guiada' ? 'guiado' : 'autônomo'}`;
   return `${i.pack} · ${where} · ${i.envs.join(', ')} · ${who}`;
 }
 
