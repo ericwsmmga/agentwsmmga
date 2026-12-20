@@ -12,6 +12,7 @@ exports.CAPTURE_KINDS = [
     'change.files', 'change.commit',
     'context.compact',
     'memory.proposed', 'memory.decided',
+    'plan.verdict',
     'capture.error'
 ];
 exports.CAPTURE_TOOLS = ['claude-code', 'codex', 'gemini', 'antigravity', 'agentwsmmga'];

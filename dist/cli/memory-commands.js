@@ -111,6 +111,7 @@ Comandos:
             [--agents software-dev,games-gd] [--source <origem>] [--supersedes <id,...>] [--global]
             [--allow-duplicate]  (por padrão recusa conteúdo igual a uma memória ativa)
             [--auto] [--plan <id>]  decisão tomada sozinha pela persona, ligada a um plano (tags auto e plan:<id>)
+            [--by <persona>]        persona que propôs (tag by:<persona>), para a taxa de acerto
             Sem --pack: game-design e tuning vão para o pack games; os outros tipos ficam compartilhados.
   search    Busca por palavras-chave: memory search <palavras> [--pack] [--type] [--status] [--include-inactive]
   list      Lista memórias: [--pack] [--type] [--status] [--include-inactive]
@@ -159,10 +160,13 @@ function summaryLine(m) {
     return `- [${m.status}] ${m.title} (${types_1.TYPE_LABELS[m.type]}, ${m.pack || 'compartilhada'}, ${m.scope}) \`${m.id}\`${origin}`;
 }
 /** Tags de uma decisão automática: auto e plan:<id> (o plano precisa existir). */
-function planTags(repo, tags, auto, planId) {
+function planTags(repo, tags, auto, planId, by) {
     const out = [...tags];
     if (auto && !out.includes('auto'))
         out.push('auto');
+    // Quem propôs a decisão: entra na taxa de acerto da persona (agentwsmmga stats).
+    if (by)
+        out.push(`by:${(0, types_1.normalizeAgent)(by)}`);
     if (planId) {
         const plan = (0, store_2.findPlan)(repo, planId);
         if (!plan)
@@ -194,7 +198,7 @@ function runMemory(args) {
                 status,
                 title: parsed.flags.title ?? '',
                 body,
-                tags: planTags(repo, (0, args_1.splitList)(parsed.flags.tags), parsed.booleans.has('auto'), parsed.flags.plan),
+                tags: planTags(repo, (0, args_1.splitList)(parsed.flags.tags), parsed.booleans.has('auto'), parsed.flags.plan, parsed.flags.by),
                 pack: parsePack(parsed.flags.pack),
                 agents: (0, args_1.splitList)(parsed.flags.agents),
                 source: parsed.flags.source,

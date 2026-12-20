@@ -34,6 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createApp = createApp;
+const accuracy_1 = require("../stats/accuracy");
 const fs = __importStar(require("fs"));
 const http = __importStar(require("http"));
 const path = __importStar(require("path"));
@@ -179,6 +180,10 @@ function createApp(options) {
                     .map(m => ({ ...m, file: m.scope === 'repo' ? path.relative(repo.root, m.file) : m.file }))
                     .sort((a, b) => b.updated.localeCompare(a.updated))
             });
+        }
+        if (method === 'GET' && url.pathname === '/api/accuracy') {
+            const repo = (0, store_1.resolveRepo)(existingDir(url.searchParams.get('repo') ?? options.defaultProject, 'repo'));
+            return send(res, 200, { repo, ...(0, accuracy_1.computeAccuracy)(repo) });
         }
         if (method === 'POST' && url.pathname === '/api/memories/status') {
             const body = await readJson(req);

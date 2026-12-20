@@ -208,6 +208,17 @@ agentwsmmga plan phase <id> parada-1                               # refinamento
 ```
 As decisões automáticas viram memórias `proposed` com as tags `auto` e `plan:<id>` (`memory add ... --auto --plan <id>`), e o seu ok na parada 1 aprova todas de uma vez (`agentwsmmga memory approve --plan <id>`). Prefere o jeito antigo, perguntando a cada passo? Gere com `--autonomia guiada` (ou escolha "Guiado" no painel). O `agentwsmmga update` mantém o modo de cada instalação. Detalhes em [docs/proposta-modo-autonomo.md](docs/proposta-modo-autonomo.md).
 
+#### Taxa de acerto das personas
+
+Quando você responde a uma parada, a persona registra o seu veredito: *aprovado* (ok sem refutação nem mudança), *ajustado* (ok, mas mudando o percurso, a estrutura ou alguma decisão) ou *rejeitado* (refazer). As decisões automáticas também contam: aprovada, reprovada ou trocada depois (substituída). Juntando as duas fontes, o agentwsmmga calcula quanto das recomendações de cada persona você aceitou de primeira:
+
+```bash
+agentwsmmga plan verdict <id> parada-1 ajustado --nota "trocar a fila por Redis"   # as personas rodam isto sozinhas
+agentwsmmga stats                                                                  # taxa geral e por persona (--format json)
+```
+
+No painel (`agentwsmmga ui`), a aba **Acerto** mostra a taxa de acerto, quantas paradas foram aprovadas de primeira, quantas decisões automáticas foram aprovadas, o total de aprovados, ajustados e rejeitados, uma barra por persona e os últimos vereditos. Só o primeiro veredito de cada parada entra no percentual; as rodadas seguintes aparecem marcadas como "nova rodada". Decisões que ainda aguardam você ficam fora da conta.
+
 ## 🎮 Pack Games
 
 Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). É um time completo, separado do pack software, com foco em ser assertivo, não perder contexto entre sessões, salvar decisões de design reutilizáveis e gastar o mínimo de tokens.

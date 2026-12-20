@@ -33,7 +33,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PHASE_LABELS = exports.PLAN_PHASES = exports.PLAN_DIR = void 0;
+exports.VERDICT_LABELS = exports.VERDICTS = exports.PLAN_STOPS = exports.PHASE_LABELS = exports.PLAN_PHASES = exports.PLAN_DIR = void 0;
+exports.isPlanStop = isPlanStop;
+exports.isVerdict = isVerdict;
 exports.isPlanPhase = isPlanPhase;
 exports.plansDir = plansDir;
 exports.planTemplate = planTemplate;
@@ -41,6 +43,7 @@ exports.createPlan = createPlan;
 exports.listPlans = listPlans;
 exports.findPlan = findPlan;
 exports.setPlanPhase = setPlanPhase;
+exports.recordVerdict = recordVerdict;
 const crypto = __importStar(require("crypto"));
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
@@ -62,6 +65,24 @@ exports.PHASE_LABELS = {
     testes: 'Testes',
     concluido: 'Concluído'
 };
+/** As duas paradas em que o usuário dá o veredito sobre o que as personas decidiram sozinhas. */
+exports.PLAN_STOPS = ['parada-1', 'parada-2'];
+/**
+ * Veredito do usuário numa parada. É a base da taxa de acerto das personas:
+ * aprovado = ok sem refutação nem mudança; ajustado = aprovou mudando o percurso ou a estrutura; rejeitado = refazer.
+ */
+exports.VERDICTS = ['aprovado', 'ajustado', 'rejeitado'];
+exports.VERDICT_LABELS = {
+    aprovado: 'aprovado sem mudanças',
+    ajustado: 'aprovado com ajustes',
+    rejeitado: 'rejeitado'
+};
+function isPlanStop(value) {
+    return exports.PLAN_STOPS.includes(value);
+}
+function isVerdict(value) {
+    return exports.VERDICTS.includes(value);
+}
 function isPlanPhase(value) {
     return exports.PLAN_PHASES.includes(value);
 }
@@ -116,24 +137,39 @@ function parsePlan(file) {
         title: get('title'),
         pack: get('pack'),
         phase: isPlanPhase(phase) ? phase : 'refinamento',
+        author: get('author'),
+        verdicts: parseVerdicts(parsed.data.verdicts),
         created: get('created'),
         updated: get('updated'),
         body: parsed.body,
         file
     };
 }
+function parseVerdicts(value) {
+    const items = Array.isArray(value) ? value : value ? [value] : [];
+    return items.flatMap(item => {
+        const [stop, result, date = ''] = String(item).split(':');
+        return isPlanStop(stop) && isVerdict(result) ? [{ stop, result, date }] : [];
+    });
+}
 function writePlan(plan) {
-    const data = { id: plan.id, title: plan.title, pack: plan.pack, phase: plan.phase, created: plan.created, updated: plan.updated };
+    const data = { id: plan.id, title: plan.title, pack: plan.pack, phase: plan.phase };
+    if (plan.author)
+        data.author = plan.author;
+    if (plan.verdicts.length)
+        data.verdicts = plan.verdicts.map(v => `${v.stop}:${v.result}:${v.date}`);
+    data.created = plan.created;
+    data.updated = plan.updated;
     fs.mkdirSync(path.dirname(plan.file), { recursive: true });
     fs.writeFileSync(plan.file, (0, frontmatter_1.serializeFrontmatter)(data, plan.body), 'utf8');
 }
-function createPlan(repo, title, pack = '') {
+function createPlan(repo, title, pack = '', author = '') {
     if (!title.trim())
         throw new Error('Informe o assunto do plano (--title).');
     const date = today();
     const id = `${date.replace(/-/g, '')}-${(0, store_1.slugify)(title)}-${crypto.randomBytes(2).toString('hex')}`;
     const plan = {
-        id, title: title.trim(), pack, phase: 'refinamento', created: date, updated: date,
+        id, title: title.trim(), pack, phase: 'refinamento', author, verdicts: [], created: date, updated: date,
         body: planTemplate(title.trim()), file: path.join(plansDir(repo), `${id}.md`)
     };
     writePlan(plan);
@@ -171,6 +207,24 @@ function setPlanPhase(repo, id, phase) {
         throw new Error(`Plano não encontrado: ${id}`);
     // Relê o corpo atual: as personas editam o arquivo direto entre uma fase e outra.
     const updated = { ...plan, phase, updated: today() };
+    writePlan(updated);
+    return updated;
+}
+/**
+ * Registra o veredito do usuário numa parada. A nota (o que ele mudou ou por que rejeitou) vai para a seção
+ * "Vereditos do usuário" do plano; o primeiro veredito de cada parada é o que conta para a taxa de acerto.
+ */
+function recordVerdict(repo, id, stop, result, note = '') {
+    const plan = findPlan(repo, id);
+    if (!plan)
+        throw new Error(`Plano não encontrado: ${id}`);
+    const date = today();
+    const clean = note.replace(/\s+/g, ' ').trim().slice(0, 300);
+    let body = plan.body;
+    const heading = '## Vereditos do usuário';
+    const line = `- ${date} · ${stop} · ${exports.VERDICT_LABELS[result]}${clean ? ` · ${clean}` : ''}`;
+    body = body.includes(heading) ? body.replace(heading, `${heading}\n${line}`) : `${body.trim()}\n\n${heading}\n${line}\n`;
+    const updated = { ...plan, body, verdicts: [...plan.verdicts, { stop, result, date }], updated: date };
     writePlan(updated);
     return updated;
 }

@@ -10,6 +10,7 @@ export const CAPTURE_KINDS = [
   'change.files', 'change.commit',
   'context.compact',
   'memory.proposed', 'memory.decided',
+  'plan.verdict',
   'capture.error'
 ] as const;
 export type CaptureKind = typeof CAPTURE_KINDS[number];

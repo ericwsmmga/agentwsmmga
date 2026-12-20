@@ -69,7 +69,8 @@ function autonomyDirective(agentId, pack) {
 - **Decida pela recomendação.** Onde as instruções acima mandam perguntar em rodadas, pedir autorização ou sugerir uma nova conversa, adote a opção que você recomendaria e registre no plano: o que foi decidido, por quê, a alternativa descartada e quem recomendou.
 - **Duas paradas.** O usuário só entra na **Parada 1 (plano e arquitetura)**, antes de qualquer código, e na **Parada 2 (testes)**, depois de implementar e revisar. Ele pode interromper e mudar o caminho a qualquer momento: refaça o plano a partir dali.
 - **Nunca decida sozinho** (vai como pendência para a parada 1): apagar dados, dependência nova, download de asset, mudar uma regra ou decisão já aprovada, segredos e credenciais, conflito com memória \`approved\`, e o que as regras do projeto mandarem perguntar. Commit, push e PR continuam pedindo ok.
-- **Plano em arquivo.** A demanda vive em \`.agentwsmmga/plans/<id>.md\` (\`agentwsmmga plan new --title "<assunto>" --pack ${pack}\`, \`plan list\`, \`plan get <id>\`, \`plan phase <id> <fase>\`). Leia o plano ao receber a demanda e atualize-o ao entregar. Passe a demanda para a próxima persona **nesta mesma conversa**, chamando a skill dela: ela lê o plano, não o histórico.
+- **Plano em arquivo.** A demanda vive em \`.agentwsmmga/plans/<id>.md\` (\`agentwsmmga plan new --title "<assunto>" --pack ${pack} --by ${agentId}\`, \`plan list\`, \`plan get <id>\`, \`plan phase <id> <fase>\`). Leia o plano ao receber a demanda e atualize-o ao entregar. Passe a demanda para a próxima persona **nesta mesma conversa**, chamando a skill dela: ela lê o plano, não o histórico.
+- **Registre o veredito em cada parada,** logo que o usuário responder (é a taxa de acerto do time, \`agentwsmmga stats\`): \`agentwsmmga plan verdict <id> <parada-1|parada-2> <aprovado|ajustado|rejeitado> --nota "<o que ele mudou>"\`. *aprovado* = ok sem refutação nem mudança; *ajustado* = ok mudando percurso, estrutura ou alguma decisão; *rejeitado* = refazer. Seja honesto: qualquer mudança pedida é *ajustado*.
 
 **Refutação (contraditório):**
 - **Questione antes de aceitar** o que recebeu: até 5 objeções, cada uma marcada como *bloqueia*, *importante* ou *dúvida*. Quem entregou aceita e corrige, ou refuta com evidência. No máximo 2 rodadas; o que sobrar vira **divergência** na parada 1, com os dois lados e a sua recomendação.
@@ -84,7 +85,7 @@ function autonomyDirective(agentId, pack) {
  */
 function memoryDirective(agentId, pack, autonomy = 'guiada') {
     const approval = autonomy === 'autonoma'
-        ? `Ela nasce como proposta. Decisões que você tomou sozinho levam \`--auto --plan <id do plano>\`; no ok da parada 1, aprove as do plano em lote (\`agentwsmmga memory approve --plan <id>\`), depois de corrigir o que o usuário mudou. Sem esse ok, nunca aprove; nunca grave segredos ou credenciais.`
+        ? `Ela nasce como proposta. Decisões que você tomou sozinho levam \`--auto --plan <id do plano> --by ${agentId}\`; no ok da parada 1, marque como \`rejected\` as que o usuário recusou (ou substitua com \`--supersedes\` as que ele mudou) e aprove o resto em lote (\`agentwsmmga memory approve --plan <id>\`). Sem esse ok, nunca aprove; nunca grave segredos ou credenciais.`
         : `Ela nasce como proposta; ao fim da tarefa, liste as propostas da sessão e pergunte quais aprovar (\`agentwsmmga memory status <id> approved\`). Nunca aprove sozinho e nunca grave segredos ou credenciais.`;
     return `
 

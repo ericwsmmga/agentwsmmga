@@ -40,6 +40,17 @@ export interface Memory {
   scope: 'repo' | 'global'; file: string;
 }
 
+export interface AccuracyRow {
+  agent: string; label: string; pack: string;
+  decisions: { approved: number; rejected: number; changed: number; pending: number };
+  stops: { approved: number; adjusted: number; rejected: number };
+  answered: number; rate: number | null; decisionRate: number | null; stopRate: number | null;
+}
+export interface AccuracyReport {
+  total: AccuracyRow; agents: AccuracyRow[]; plans: number;
+  recent: { planId: string; title: string; agent: string; stop: string; result: 'aprovado' | 'ajustado' | 'rejeitado'; date: string; first: boolean }[];
+}
+
 export interface MemoriesResponse { repo: { root: string; name: string }; warnings: string[]; memories: Memory[] }
 
 export interface CaptureSettings { enabled: boolean; excerpts: boolean; retentionDays: number }
@@ -77,6 +88,7 @@ export const api = {
   activity: (days: number) => request<Activity>(`/api/activity?days=${days}`),
   projects: () => request<Project[]>('/api/projects'),
   agents: () => request<InstalledAgent[]>('/api/agents'),
+  accuracy: (repo: string) => request<AccuracyReport>(`/api/accuracy?repo=${encodeURIComponent(repo)}`),
   memories: (repo: string) => request<MemoriesResponse>(`/api/memories?repo=${encodeURIComponent(repo)}`),
   setStatus: (repo: string, id: string, status: string) => post<{ id: string; status: string }>('/api/memories/status', { repo, id, status }),
   generate: (body: { envs: string[]; packs: string[]; scope: string; dir?: string; name: string; tone: string; clean?: boolean; autonomy?: 'autonoma' | 'guiada' }) =>

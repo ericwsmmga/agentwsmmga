@@ -191,3 +191,25 @@ export function recordMemoryEvent(kind: 'memory.proposed' | 'memory.decided', me
     recordError('memory-event', err);
   }
 }
+
+/** Veredito do usuário numa parada do modo autônomo: alimenta a taxa de acerto das personas. */
+export function recordPlanVerdictEvent(plan: { id: string; title: string; pack: string; author: string; file: string }, stop: string, result: string, repoRoot: string) {
+  try {
+    if (!resolveCapture(repoRoot).enabled) return;
+    const time = new Date().toISOString();
+    appendEvents([{
+      v: 1,
+      id: eventId('agentwsmmga', 'plan.verdict', plan.id, stop, result, time),
+      tool: 'agentwsmmga',
+      adapter: 'cli',
+      kind: 'plan.verdict',
+      time,
+      session: { id: `cli-${time.slice(0, 10)}`, project: repoRoot, title: 'Memórias (CLI e painel)' },
+      actor: { type: 'user' },
+      data: { planId: plan.id, stop, result, author: plan.author, pack: plan.pack, title: plan.title.slice(0, 120) },
+      sourceRef: { file: plan.file }
+    }]);
+  } catch (err) {
+    recordError('plan-verdict', err);
+  }
+}

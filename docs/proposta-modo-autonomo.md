@@ -133,3 +133,12 @@ Para conferir o que as personas decidiram sozinhas e manter os padrões do proje
 ## Conflito com decisão aprovada
 
 `dec-20261216-contexto-separado-por-pack-e-registrado-f0ee` diz que as skills registram como proposta e "pedem aprovação no fim". Com o modo autônomo, a aprovação passa a ser em lote na parada 1. Esta proposta altera só esse trecho; o restante daquela decisão (contexto separado por pack) continua valendo. Por isso a memória nova não usa `--supersedes`, e sim cita a antiga.
+
+## Taxa de acerto das personas (implementada)
+
+Para saber se as recomendações das personas acertam ou se o usuário vive refutando, o modo autônomo registra só o que interessa, de forma determinística e versionada com o código (sem ler o texto da conversa):
+
+- **Veredito nas paradas:** a persona roda `agentwsmmga plan verdict <id> <parada-1|parada-2> <aprovado|ajustado|rejeitado> --nota "..."` assim que o usuário responde. O veredito vai para o frontmatter do plano (`verdicts`), a nota para a seção "Vereditos do usuário", e um evento `plan.verdict` entra na captura (aba Atividade).
+- **Autoria:** `plan new --by <persona>` grava quem conduz o plano; `memory add --auto --by <persona>` grava quem propôs cada decisão (tag `by:<persona>`). Sem `--by`, a decisão herda o autor do plano.
+- **Cálculo** (`agentwsmmga stats`, `GET /api/accuracy`, aba **Acerto** do painel): acerto = aprovado sem mudança ÷ respondido. Decisões: `approved` acerta; `rejected` e `superseded` (mudança de rumo) erram; `proposed` fica fora. Paradas: só o primeiro veredito de cada parada conta; *ajustado* e *rejeitado* erram.
+

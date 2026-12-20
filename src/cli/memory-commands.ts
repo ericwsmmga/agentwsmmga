@@ -7,7 +7,7 @@ import { RepoInfo, addMemory, findMemory, findSimilar, loadMemories, resolveRepo
 import { findPlan } from '../plans/store';
 import {
   MEMORY_STATUSES, MEMORY_TYPES, MemoryStatus, MemoryType,
-  TYPE_LABELS, isMemoryStatus, isMemoryType
+  TYPE_LABELS, isMemoryStatus, isMemoryType, normalizeAgent
 } from '../memory/types';
 import { parseArgs, splitList } from './args';
 
@@ -73,6 +73,7 @@ Comandos:
             [--agents software-dev,games-gd] [--source <origem>] [--supersedes <id,...>] [--global]
             [--allow-duplicate]  (por padrão recusa conteúdo igual a uma memória ativa)
             [--auto] [--plan <id>]  decisão tomada sozinha pela persona, ligada a um plano (tags auto e plan:<id>)
+            [--by <persona>]        persona que propôs (tag by:<persona>), para a taxa de acerto
             Sem --pack: game-design e tuning vão para o pack games; os outros tipos ficam compartilhados.
   search    Busca por palavras-chave: memory search <palavras> [--pack] [--type] [--status] [--include-inactive]
   list      Lista memórias: [--pack] [--type] [--status] [--include-inactive]
@@ -124,9 +125,11 @@ function summaryLine(m: { id: string; type: MemoryType; status: MemoryStatus; ti
 }
 
 /** Tags de uma decisão automática: auto e plan:<id> (o plano precisa existir). */
-function planTags(repo: RepoInfo, tags: string[], auto: boolean, planId: string | undefined): string[] {
+function planTags(repo: RepoInfo, tags: string[], auto: boolean, planId: string | undefined, by?: string): string[] {
   const out = [...tags];
   if (auto && !out.includes('auto')) out.push('auto');
+  // Quem propôs a decisão: entra na taxa de acerto da persona (agentwsmmga stats).
+  if (by) out.push(`by:${normalizeAgent(by)}`);
   if (planId) {
     const plan = findPlan(repo, planId);
     if (!plan) throw new Error(`Plano não encontrado: ${planId}. Crie com: agentwsmmga plan new --title "<assunto>"`);
@@ -157,7 +160,7 @@ export function runMemory(args: string[]) {
         status,
         title: parsed.flags.title ?? '',
         body,
-        tags: planTags(repo, splitList(parsed.flags.tags), parsed.booleans.has('auto'), parsed.flags.plan),
+        tags: planTags(repo, splitList(parsed.flags.tags), parsed.booleans.has('auto'), parsed.flags.plan, parsed.flags.by),
         pack: parsePack(parsed.flags.pack),
         agents: splitList(parsed.flags.agents),
         source: parsed.flags.source,
