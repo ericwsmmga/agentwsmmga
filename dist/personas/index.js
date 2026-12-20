@@ -1,12 +1,15 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LEGACY_SKILL_IDS = exports.PACK_LABELS = exports.packOf = exports.PACKS = exports.renderSubagent = exports.LEGACY_SUBAGENTS = exports.SUBAGENTS = exports.renderSkill = void 0;
+exports.LEGACY_SKILL_IDS = exports.PACK_LABELS = exports.packOf = exports.PACKS = exports.renderSubagent = exports.LEGACY_SUBAGENTS = exports.SUBAGENTS = exports.autonomyFromLabel = exports.isAutonomy = exports.AUTONOMY_MODES = exports.renderSkill = void 0;
 exports.parsePacks = parsePacks;
 exports.buildAgents = buildAgents;
 const games_1 = require("./games");
 const software_1 = require("./software");
 var shared_1 = require("./shared");
 Object.defineProperty(exports, "renderSkill", { enumerable: true, get: function () { return shared_1.renderSkill; } });
+Object.defineProperty(exports, "AUTONOMY_MODES", { enumerable: true, get: function () { return shared_1.AUTONOMY_MODES; } });
+Object.defineProperty(exports, "isAutonomy", { enumerable: true, get: function () { return shared_1.isAutonomy; } });
+Object.defineProperty(exports, "autonomyFromLabel", { enumerable: true, get: function () { return shared_1.autonomyFromLabel; } });
 var subagents_1 = require("./subagents");
 Object.defineProperty(exports, "SUBAGENTS", { enumerable: true, get: function () { return subagents_1.SUBAGENTS; } });
 Object.defineProperty(exports, "LEGACY_SUBAGENTS", { enumerable: true, get: function () { return subagents_1.LEGACY_SUBAGENTS; } });
@@ -37,6 +40,6 @@ const PACK_PERSONAS = {
     games: games_1.gamesPersonas
 };
 /** Monta as personas dos packs escolhidos, na ordem pedida. */
-function buildAgents(name, tone, packs = ['software']) {
-    return [...new Set(packs)].flatMap(pack => PACK_PERSONAS[pack](name, tone));
+function buildAgents(name, tone, packs = ['software'], autonomy = 'autonoma') {
+    return [...new Set(packs)].flatMap(pack => PACK_PERSONAS[pack](name, tone, autonomy));
 }

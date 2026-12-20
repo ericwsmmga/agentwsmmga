@@ -3,7 +3,8 @@ import * as path from 'path';
 import { buildContext, renderContextMarkdown, scoreMemories, tokenize } from '../context/engine';
 import { PACKS, Pack, toPack } from '../packs';
 import { recordMemoryEvent } from '../capture/journal';
-import { addMemory, findMemory, findSimilar, loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
+import { RepoInfo, addMemory, findMemory, findSimilar, loadMemories, resolveRepo, setMemoryStatus, writeIndex } from '../memory/store';
+import { findPlan } from '../plans/store';
 import {
   MEMORY_STATUSES, MEMORY_TYPES, MemoryStatus, MemoryType,
   TYPE_LABELS, isMemoryStatus, isMemoryType
@@ -71,12 +72,14 @@ Comandos:
             [--pack ${PACKS.join('|')}|shared] [--status proposed|approved] [--tags a,b]
             [--agents software-dev,games-gd] [--source <origem>] [--supersedes <id,...>] [--global]
             [--allow-duplicate]  (por padrão recusa conteúdo igual a uma memória ativa)
+            [--auto] [--plan <id>]  decisão tomada sozinha pela persona, ligada a um plano (tags auto e plan:<id>)
             Sem --pack: game-design e tuning vão para o pack games; os outros tipos ficam compartilhados.
   search    Busca por palavras-chave: memory search <palavras> [--pack] [--type] [--status] [--include-inactive]
   list      Lista memórias: [--pack] [--type] [--status] [--include-inactive]
   index     Regera .agentwsmmga/INDEX.md (visão geral versionada, uma linha por memória)
   get       Mostra uma memória completa: memory get <id>
   status    Altera o status: memory status <id> <${MEMORY_STATUSES.join('|')}> [--by <id-substituto>]
+  approve   Aprova em lote as propostas de um plano: memory approve --plan <id> (o ok da parada 1)
 
 Opções comuns:
   --repo <caminho>      Repositório (padrão: pasta atual)
@@ -120,9 +123,21 @@ function summaryLine(m: { id: string; type: MemoryType; status: MemoryStatus; ti
   return `- [${m.status}] ${m.title} (${TYPE_LABELS[m.type]}, ${m.pack || 'compartilhada'}, ${m.scope}) \`${m.id}\`${origin}`;
 }
 
+/** Tags de uma decisão automática: auto e plan:<id> (o plano precisa existir). */
+function planTags(repo: RepoInfo, tags: string[], auto: boolean, planId: string | undefined): string[] {
+  const out = [...tags];
+  if (auto && !out.includes('auto')) out.push('auto');
+  if (planId) {
+    const plan = findPlan(repo, planId);
+    if (!plan) throw new Error(`Plano não encontrado: ${planId}. Crie com: agentwsmmga plan new --title "<assunto>"`);
+    out.push(`plan:${plan.id}`);
+  }
+  return out;
+}
+
 export function runMemory(args: string[]) {
   const [command, ...rest] = args;
-  const parsed = parseArgs(rest, ['include-inactive', 'global', 'allow-duplicate', 'help']);
+  const parsed = parseArgs(rest, ['include-inactive', 'global', 'allow-duplicate', 'auto', 'help']);
   if (!command || command === 'help' || command === '--help' || parsed.booleans.has('help')) return printMemoryHelp();
 
   const repo = resolveRepo(parsed.flags.repo);
@@ -142,7 +157,7 @@ export function runMemory(args: string[]) {
         status,
         title: parsed.flags.title ?? '',
         body,
-        tags: splitList(parsed.flags.tags),
+        tags: planTags(repo, splitList(parsed.flags.tags), parsed.booleans.has('auto'), parsed.flags.plan),
         pack: parsePack(parsed.flags.pack),
         agents: splitList(parsed.flags.agents),
         source: parsed.flags.source,
@@ -227,6 +242,25 @@ export function runMemory(args: string[]) {
       const memory = setMemoryStatus(repo, id, status, parsed.flags.by);
       recordMemoryEvent('memory.decided', memory, repo.root);
       console.log(`Memória ${memory.id} agora está como ${memory.status}.`);
+      return;
+    }
+
+    case 'approve': {
+      const planId = parsed.flags.plan;
+      if (!planId) throw new Error('Uso: agentwsmmga memory approve --plan <id>');
+      const plan = findPlan(repo, planId);
+      if (!plan) throw new Error(`Plano não encontrado: ${planId}`);
+      const tag = `plan:${plan.id}`;
+      const pending = loadMemories(repo).memories.filter(m => m.status === 'proposed' && m.tags.includes(tag));
+      const approved = pending.map(m => {
+        const memory = setMemoryStatus(repo, m.id, 'approved');
+        recordMemoryEvent('memory.decided', memory, repo.root);
+        return memory;
+      });
+      if (json) return console.log(JSON.stringify(approved, null, 2));
+      if (!approved.length) return console.log(`Nenhuma proposta pendente no plano ${plan.id}.`);
+      console.log(`${approved.length} memória(s) do plano ${plan.id} aprovada(s):`);
+      for (const m of approved) console.log(`- ${m.title} \`${m.id}\``);
       return;
     }
 

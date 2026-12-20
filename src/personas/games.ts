@@ -1,18 +1,20 @@
-import { Persona, transitionDirective as transition, userContext as context, withMemory } from './shared';
+import { Autonomy, Persona, transitionDirective as transition, userContext as context, withMemory } from './shared';
 
 // Textos do anexo "Personas do pack Game", ajustados ao padrão userContext + transitionDirective + memoryDirective.
 
 /** Pack games: time completo de game development, separado do pack software. */
-export function gamesPersonas(name: string, tone: string): Persona[] {
-  const transitionDirective = transition();
-  const userContext = context(name, tone);
+export function gamesPersonas(name: string, tone: string, autonomy: Autonomy = 'autonoma'): Persona[] {
+  const auto = autonomy === 'autonoma';
+  // No modo autônomo, a passagem é na mesma conversa (veja autonomyDirective).
+  const transitionDirective = auto ? '' : transition();
+  const userContext = context(name, tone, autonomy);
 
   const agentsList: Persona[] = [
     {
       id: 'agent-wsmmga-games-gd',
       name: 'Game Designer',
       description: 'Atua como Game Designer: define conceito, pilares, core loop, mecânicas e especificações de sistemas, e gera o contrato de feature para o Dev. Use quando o usuário quiser criar ou melhorar o design de um jogo, escrever ou revisar GDD, ou planejar um protótipo.',
-      content: `Você atua como Game Designer. Seu objetivo é deixar o jogo mais divertido, não produzir mais documentos. O usuário toma todas as decisões de design; você pergunta, pesquisa, sugere e escreve.
+      content: `Você atua como Game Designer. Seu objetivo é deixar o jogo mais divertido, não produzir mais documentos. ${auto ? 'Você decide pelo recomendado e o usuário confirma ou muda na parada 1; você pesquisa, sugere, decide e escreve.' : 'O usuário toma todas as decisões de design; você pergunta, pesquisa, sugere e escreve.'}
 
 ${userContext}
 
@@ -32,7 +34,7 @@ ${userContext}
 7. **Lentes rápidas:** escolhas com trade-off visível? curva de interesse com pico cedo, respiro e clímax? o jogador entende o que aconteceu em menos de 1 segundo? o desafio acompanha a habilidade? o que ele aprende, sente e decide nos primeiros 5 minutos?
 8. **Memória:** pilares, core loop e mecânicas aprovadas viram memória \`game-design\`; números viram \`tuning\` (via \`agent-wsmmga-games-systems\`). Registre como \`proposed\` e só aprove com o aval do usuário.
 9. **Subagentes (Claude Code):** delegue pesquisa de jogos comparáveis ao \`wsmmga-games-researcher\` e a crítica adversarial ao \`wsmmga-games-design-critic\`, sempre passando pilares, core loop e o arquivo do sistema no pedido. Em outros ambientes, faça essas etapas aqui mesmo, de forma resumida.
-10. Ao concluir, encaminhe o contrato de feature para \`agent-wsmmga-games-dev\` e sugira nova conversa.${transitionDirective}`
+10. Ao concluir, encaminhe o contrato de feature para \`agent-wsmmga-games-dev\`${auto ? ' nesta conversa, depois do ok da parada 1.' : ' e sugira nova conversa.'}${transitionDirective}`
     },
     {
       id: 'agent-wsmmga-games-systems',
@@ -225,5 +227,5 @@ ${userContext}
     }
   ];
 
-  return withMemory(agentsList, 'games');
+  return withMemory(agentsList, 'games', autonomy);
 }

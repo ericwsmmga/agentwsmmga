@@ -430,6 +430,7 @@ function GenerateTab({ meta, projects, preset }: { meta: Meta; projects: Project
   const [clean, setClean] = useState(preset?.clean ?? false);
   const [name, setName] = useState('');
   const [tone, setTone] = useState('direto');
+  const [autonomy, setAutonomy] = useState<'autonoma' | 'guiada'>('autonoma');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
@@ -443,7 +444,7 @@ function GenerateTab({ meta, projects, preset }: { meta: Meta; projects: Project
       return;
     }
     const removedText = (n: number) => !n ? '' : clean ? `${n} item(ns) anterior(es) removido(s) antes. ` : `${n} arquivo(s) com nome antigo removido(s). `;
-    api.generate({ envs, packs, scope, dir: scope === 'project' ? dir : undefined, name, tone, clean })
+    api.generate({ envs, packs, scope, dir: scope === 'project' ? dir : undefined, name, tone, clean, autonomy })
       .then(r => setResult(`${removedText(r.removed.length)}${r.agents.length} skills geradas em ${r.skillRoots.join(', ')}${r.subagentsDir ? ` + subagentes em ${r.subagentsDir}` : ''}. Abra uma nova sessão do agente para carregar.`))
       .catch(e => setError(e.message))
       .finally(() => setBusy(false));
@@ -490,6 +491,13 @@ function GenerateTab({ meta, projects, preset }: { meta: Meta; projects: Project
         <label className="block text-sm text-zinc-400">Tom de voz
           <input className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-zinc-100" value={tone} onChange={e => setTone(e.target.value)} />
         </label>
+        <fieldset className="space-y-1 text-sm">
+          <legend className="mb-2 text-zinc-400">Como os agentes trabalham</legend>
+          <label className="flex items-start gap-2"><input type="radio" className="mt-1" checked={autonomy === 'autonoma'} onChange={() => setAutonomy('autonoma')} />
+            <span><span className="font-medium">Autônomo</span> <span className="text-zinc-400">(recomendado) decidem pelo recomendado, se refutam entre si e param só no plano e nos testes</span></span></label>
+          <label className="flex items-start gap-2"><input type="radio" className="mt-1" checked={autonomy === 'guiada'} onChange={() => setAutonomy('guiada')} />
+            <span><span className="font-medium">Guiado</span> <span className="text-zinc-400">perguntam a cada decisão e pedem uma conversa nova a cada troca de persona</span></span></label>
+        </fieldset>
         <label className="flex items-start gap-2 rounded-lg border border-zinc-800 p-3 text-sm">
           <input type="checkbox" className={`${check} mt-0.5`} checked={clean} onChange={() => setClean(!clean)} />
           <span>

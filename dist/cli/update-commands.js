@@ -123,7 +123,7 @@ async function confirm(message, yes) {
 const tilde = (p) => p.startsWith(os.homedir()) ? '~' + p.slice(os.homedir().length) : p;
 function describe(i) {
     const where = i.scope === 'global' ? 'global' : `projeto ${tilde(i.location)}`;
-    const who = i.name && i.tone ? `${i.name}, tom ${i.tone}` : 'nome ou tom não encontrado';
+    const who = (i.name && i.tone ? `${i.name}, tom ${i.tone}` : 'nome ou tom não encontrado') + `, modo ${i.autonomy === 'guiada' ? 'guiado' : 'autônomo'}`;
     return `${i.pack} · ${where} · ${(0, core_1.envGroups)(i, os.homedir()).join(', ')} · ${who}`;
 }
 /** Aviso das instalações de projeto que este update não vai tocar. */

@@ -1,6 +1,6 @@
 {
   "name": "agentwsmmga",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "CLI para gerar time de agentes IA especializados.",
   "main": "dist/index.js",
   "bin": {
@@ -14,8 +14,8 @@
   "scripts": {
     "build": "tsc",
     "build:web": "npm --prefix web ci && npm --prefix web run build",
-    "test": "tsc && node --test test/context.test.js test/packs.test.js test/cli.test.js test/server.test.js test/capture.test.js test/update.test.js",
-    "test:coverage": "tsc && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=80 test/context.test.js test/packs.test.js test/cli.test.js test/server.test.js test/capture.test.js test/update.test.js"
+    "test": "tsc && node --test test/context.test.js test/packs.test.js test/cli.test.js test/server.test.js test/capture.test.js test/update.test.js test/plan.test.js",
+    "test:coverage": "tsc && node --test --experimental-test-coverage --test-coverage-include=dist/** --test-coverage-lines=80 test/context.test.js test/packs.test.js test/cli.test.js test/server.test.js test/capture.test.js test/update.test.js test/plan.test.js"
   },
   "keywords": [
     "ai",

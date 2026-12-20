@@ -14,6 +14,7 @@ const { profileFor } = require('../dist/context/profiles');
 
 const CLI = path.join(__dirname, '..', 'dist', 'index.js');
 const FIXTURES = path.join(__dirname, 'fixtures', 'software');
+const FIXTURES_GUIDED = path.join(__dirname, 'fixtures', 'software-guiada');
 const ids = agents => agents.map(a => a.id);
 
 function tmpDir() {
@@ -45,6 +46,45 @@ test('pack software gera as 6 personas com o prefixo agent-wsmmga-software- e o 
     const expected = fs.readFileSync(path.join(FIXTURES, `${agent.id}.md`), 'utf8');
     assert.equal(renderSkill(agent), expected, `texto de ${agent.id} mudou`);
   }
+});
+
+test('no modo guiado, o texto é o de antes mais a linha do modo (fixture)', () => {
+  for (const agent of buildAgents('Eric', 'direto', ['software'], 'guiada')) {
+    const expected = fs.readFileSync(path.join(FIXTURES_GUIDED, `${agent.id}.md`), 'utf8');
+    assert.equal(renderSkill(agent), expected, `texto guiado de ${agent.id} mudou`);
+  }
+});
+
+test('modo autônomo: todas as personas decidem pelo recomendado, se refutam e têm um papel no fluxo', () => {
+  for (const agent of buildAgents('Eric', 'direto', ['software', 'games'])) {
+    const text = renderSkill(agent);
+    assert.match(text, /- Modo: autônomo/, agent.id);
+    assert.match(text, /\*\*Modo autônomo/, agent.id);
+    assert.match(text, /Parada 1 \(plano e arquitetura\)/, agent.id);
+    assert.match(text, /\*\*Refutação \(contraditório\):\*\*/, agent.id);
+    assert.match(text, /Regra de evidência/, agent.id);
+    assert.match(text, /\*\*Seu papel no fluxo:\*\*/, `${agent.id} sem papel no fluxo`);
+    assert.match(text, /memory approve --plan/, agent.id);
+    assert.doesNotMatch(text, /Diretiva de Transição|sugira nova conversa|oriente o usuário a encaminhar/, `${agent.id} ainda manda abrir conversa nova`);
+  }
+});
+
+test('modo guiado: sem as regras do autônomo e com a Diretiva de Transição', () => {
+  for (const agent of buildAgents('Eric', 'direto', ['software', 'games'], 'guiada')) {
+    const text = renderSkill(agent);
+    assert.match(text, /- Modo: guiado/, agent.id);
+    assert.match(text, /Diretiva de Transição/, agent.id);
+    assert.doesNotMatch(text, /Modo autônomo|Refutação \(contraditório\)|memory approve/, agent.id);
+  }
+});
+
+test('no games, o GD orquestra: dispara os subagentes num passo e passa pela checagem de integração', () => {
+  const gd = renderSkill(buildAgents('Eric', 'direto', ['games']).find(a => a.id === 'agent-wsmmga-games-gd'));
+  assert.match(gd, /Num único passo/);
+  assert.match(gd, /wsmmga-games-design-critic` para a checagem de integração/);
+  assert.match(gd, /subagente não chama subagente/);
+  assert.match(gd, /Você decide pelo recomendado/);
+  assert.doesNotMatch(gd, /O usuário toma todas as decisões de design/);
 });
 
 test('pack games é um time completo com o prefixo agent-wsmmga-games-', () => {
@@ -93,7 +133,19 @@ test('as diretivas de memória pedem registro de decisões durante a conversa e 
   assert.match(content, /Registre durante a conversa/);
   assert.match(content, /INDEX\.md/);
   assert.match(content, /versionadas com o código/);
-  assert.match(content, /Nunca aprove sozinho/);
+  assert.match(content, /nunca aprove/i);
+  assert.match(buildAgents('Eric', 'direto', ['software'], 'guiada')[0].content, /Nunca aprove sozinho/);
+});
+
+test('--autonomia guiada gera o modo guiado e um valor inválido é recusado', () => {
+  const home = tmpDir();
+  const ok = runCli(['--env', 'claude-code', '--scope', 'project', '--dir', home, '--name', 'Eric', '--tone', 'direto', '--autonomia', 'guiada']);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /modo guiado/);
+  assert.match(fs.readFileSync(path.join(home, '.claude', 'skills', 'agent-wsmmga-software-po', 'SKILL.md'), 'utf8'), /- Modo: guiado/);
+  const bad = runCli(['--env', 'claude-code', '--scope', 'project', '--dir', home, '--name', 'Eric', '--tone', 'direto', '--autonomia', 'solto']);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /Modo inválido: solto/);
 });
 
 test('parsePacks valida, aceita o alias game e usa software como padrão', () => {

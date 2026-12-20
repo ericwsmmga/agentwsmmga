@@ -147,7 +147,7 @@ function generate(options) {
     if (!packs.length)
         throw new Error('Selecione pelo menos um pack.');
     const baseDir = baseDirFor(scope, options.dir, options.home);
-    const agents = (0, personas_1.buildAgents)(options.name || 'Usuário', options.tone || 'direto', packs);
+    const agents = (0, personas_1.buildAgents)(options.name || 'Usuário', options.tone || 'direto', packs, options.autonomy ?? 'autonoma');
     // Nomes antigos saem de todas as pastas de ambiente do destino, não só das que estão sendo geradas.
     const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean });
     const skillRoots = new Map();

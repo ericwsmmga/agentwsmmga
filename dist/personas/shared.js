@@ -1,8 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.AUTONOMY_MODES = void 0;
 exports.renderSkill = renderSkill;
 exports.transitionDirective = transitionDirective;
+exports.isAutonomy = isAutonomy;
+exports.autonomyFromLabel = autonomyFromLabel;
 exports.userContext = userContext;
+exports.autonomyDirective = autonomyDirective;
 exports.memoryDirective = memoryDirective;
 exports.withMemory = withMemory;
 /** Escapa um texto para uso seguro como string YAML entre aspas duplas. */
@@ -15,14 +19,71 @@ function renderSkill(agent) {
 function transitionDirective() {
     return `\n\n**Diretiva de Transição:** Ao concluir o trabalho e passar a demanda para outra persona (por exemplo, de PO para Dev), recomende que o usuário inicie uma nova conversa com a próxima persona para manter o contexto organizado.`;
 }
-function userContext(name, tone) {
-    return `**Contexto do Usuário:**\n- Nome: ${name}\n- Tom de voz: ${tone}`;
+/** Modo de trabalho das personas: autônomo (padrão) decide pelo recomendado e para só no plano e nos testes; guiado pergunta a cada passo. */
+exports.AUTONOMY_MODES = ['autonoma', 'guiada'];
+function isAutonomy(value) {
+    return exports.AUTONOMY_MODES.includes(value);
+}
+const MODE_LABEL = { autonoma: 'autônomo', guiada: 'guiado' };
+/** Lê o modo de volta do texto da skill ("- Modo: autônomo"); undefined nas skills geradas antes dos modos. */
+function autonomyFromLabel(label) {
+    const l = (label ?? '').trim().toLowerCase();
+    if (l === 'autônomo' || l === 'autonomo')
+        return 'autonoma';
+    if (l === 'guiado')
+        return 'guiada';
+    return undefined;
+}
+function userContext(name, tone, autonomy) {
+    return `**Contexto do Usuário:**\n- Nome: ${name}\n- Tom de voz: ${tone}${autonomy ? `\n- Modo: ${MODE_LABEL[autonomy]}` : ''}`;
+}
+/** O que cada persona faz no fluxo autônomo: de quem recebe, quem refuta e para quem passa. */
+const FLOW = {
+    'software-po': 'Refine o pedido em requisitos e critérios de aceite testáveis, crie o plano (`agentwsmmga plan new`) e passe a demanda ao `agent-wsmmga-software-dev` nesta conversa. Responda às objeções do Dev com evidência ou corrija os requisitos.',
+    'software-dev': 'Você conduz o fluxo técnico. (1) Refute os requisitos do PO antes de aceitar. (2) Monte o plano técnico e a arquitetura no arquivo do plano. (3) Peça a refutação do plano ao `agent-wsmmga-software-db` (se houver dados) e ao `agent-wsmmga-software-review`. (4) **Parada 1:** apresente plano, arquitetura, decisões automáticas, refutações e pendências, e espere o ok. (5) Implemente; envolva o DB nas migrações. (6) Peça o review do código e corrija os bloqueios. (7) **Parada 2:** mostre o que foi feito e as sugestões não aplicadas, e pergunte se segue para os testes com o `agent-wsmmga-software-qa` (ou rode você mesmo, se o usuário preferir).',
+    'software-db': 'Refute o modelo de dados do plano do Dev (integridade, migração, índices, volume) com evidência; depois da parada 1, cuide das migrações. O que ficar sem consenso vira divergência na parada 1.',
+    'software-review': 'Antes da parada 1, refute o plano (padrões do projeto, decisões aprovadas, riscos). Depois da implementação, revise o código; os bloqueios voltam para o Dev corrigir antes da parada 2, e as sugestões vão listadas na parada 2.',
+    'software-qa': 'Você entra depois da parada 2, quando o usuário disser que segue para os testes. Refute os critérios de aceite (são verificáveis?), rode os testes e reporte com a saída real dos comandos.',
+    'software-commit': 'Você entra só quando o usuário pedir commit ou PR, depois dos testes. Commit, push e PR sempre pedem ok.',
+    'games-gd': 'Você orquestra o fluxo. (1) Defina pilares e core loop pelo recomendado e crie o plano (`agentwsmmga plan new --pack games`). (2) Num único passo, peça as propostas em paralelo: `wsmmga-games-researcher` e `wsmmga-games-content-ideator` (subagentes) e as visões de systems, art e anim (skills `agent-wsmmga-games-systems`, `agent-wsmmga-games-art`, `agent-wsmmga-games-anim`, de forma resumida). (3) Passe o pacote inteiro ao `wsmmga-games-design-critic` para a checagem de integração (conflitos entre pilares, números, visual, animação e conteúdo) e resolva o que ele apontar. (4) **Parada 1:** contrato de feature, arquitetura, decisões automáticas, refutações e pendências; espere o ok. (5) Passe o contrato ao `agent-wsmmga-games-dev` nesta conversa. Lembre: no Claude Code, subagente não chama subagente; quem dispara todos é você, na conversa principal.',
+    'games-systems': 'Refute os números e o loop do pacote do GD com simulação ou tabela (não opinião); as propostas aprovadas na parada 1 viram `tuning`.',
+    'games-playtest': 'Refute o pacote do GD pelo que o jogador vai sentir; depois da parada 2, quando o usuário seguir para os testes, aplique o scorecard (e os bots do projeto, se houver).',
+    'games-dev': 'Refute o contrato do GD antes de aceitar (regra sem número, critério que não dá para testar). Depois do ok da parada 1, implemente (tarefas independentes em paralelo com `wsmmga-games-polish-implementer`, no máximo 4), peça o review e corrija os bloqueios. **Parada 2:** pergunte se segue para playtest e QA.',
+    'games-review': 'Refute o contrato e o plano antes da parada 1; depois da implementação, os bloqueios voltam para o Dev corrigir antes da parada 2.',
+    'games-qa': 'Você entra depois da parada 2. Refute os critérios de aceite e valide com evidência (saída de comando, print, passo a passo).',
+    'games-commit': 'Você entra só quando o usuário pedir commit ou PR. Commit, push e PR sempre pedem ok.',
+    'games-art': 'Proponha a sua visão para o pacote do GD e responda às objeções do integration check. Download de asset nunca é decidido sozinho: vai como pendência na parada 1.',
+    'games-anim': 'Proponha a sua visão para o pacote do GD e responda às objeções do integration check (cada efeito cabe na bíblia visual e no orçamento de desempenho?).',
+    'games-content': 'Proponha conteúdo para o pacote do GD e responda às objeções do integration check; cada ideia passa pela pergunta-teste dos pilares.',
+    'games-sprint': 'Monte o sprint pelo recomendado e mostre o plano na parada 1 antes de implementar; downloads de assets e mudanças de regra de jogo vão como pendências.',
+    'games-audit': 'Diagnostique e priorize pelo recomendado; a parada 1 substitui as rodadas de autorização. Downloads de assets, dependências novas e mudanças de regra de jogo continuam pendências que só o usuário decide.'
+};
+/** Regras do modo autônomo e da refutação, comuns a todas as personas, mais o papel de cada uma no fluxo. */
+function autonomyDirective(agentId, pack) {
+    const flow = FLOW[agentId];
+    return `
+
+**Modo autônomo (padrão deste time):**
+- **Decida pela recomendação.** Onde as instruções acima mandam perguntar em rodadas, pedir autorização ou sugerir uma nova conversa, adote a opção que você recomendaria e registre no plano: o que foi decidido, por quê, a alternativa descartada e quem recomendou.
+- **Duas paradas.** O usuário só entra na **Parada 1 (plano e arquitetura)**, antes de qualquer código, e na **Parada 2 (testes)**, depois de implementar e revisar. Ele pode interromper e mudar o caminho a qualquer momento: refaça o plano a partir dali.
+- **Nunca decida sozinho** (vai como pendência para a parada 1): apagar dados, dependência nova, download de asset, mudar uma regra ou decisão já aprovada, segredos e credenciais, conflito com memória \`approved\`, e o que as regras do projeto mandarem perguntar. Commit, push e PR continuam pedindo ok.
+- **Plano em arquivo.** A demanda vive em \`.agentwsmmga/plans/<id>.md\` (\`agentwsmmga plan new --title "<assunto>" --pack ${pack}\`, \`plan list\`, \`plan get <id>\`, \`plan phase <id> <fase>\`). Leia o plano ao receber a demanda e atualize-o ao entregar. Passe a demanda para a próxima persona **nesta mesma conversa**, chamando a skill dela: ela lê o plano, não o histórico.
+
+**Refutação (contraditório):**
+- **Questione antes de aceitar** o que recebeu: até 5 objeções, cada uma marcada como *bloqueia*, *importante* ou *dúvida*. Quem entregou aceita e corrige, ou refuta com evidência. No máximo 2 rodadas; o que sobrar vira **divergência** na parada 1, com os dois lados e a sua recomendação.
+- **Verifique, não só argumente:** abra pelo menos um arquivo, doc ou fonte citada e confirme ou derrube o que foi dito.
+- **Regra de evidência:** toda afirmação de fato cita a fonte (\`arquivo:linha\`, doc, id de memória, comando com a saída, URL). Sem fonte, marque como **suposição**; suposição não vira decisão antes de ser verificada.
+- **Saída de subagente não entra no plano sem conferência:** abra os arquivos citados, confirme links e licenças e descarte o que não se sustenta. O verificador nunca é o próprio autor.
+- Registre objeções, respostas e resultado na seção **Refutação** do plano.${flow ? `\n\n**Seu papel no fluxo:** ${flow}` : ''}`;
 }
 /**
  * Ensina cada persona a consultar e a registrar o contexto persistido do projeto,
  * sempre filtrado pelo pack dela, para não misturar decisões de domínios diferentes.
  */
-function memoryDirective(agentId, pack) {
+function memoryDirective(agentId, pack, autonomy = 'guiada') {
+    const approval = autonomy === 'autonoma'
+        ? `Ela nasce como proposta. Decisões que você tomou sozinho levam \`--auto --plan <id do plano>\`; no ok da parada 1, aprove as do plano em lote (\`agentwsmmga memory approve --plan <id>\`), depois de corrigir o que o usuário mudou. Sem esse ok, nunca aprove; nunca grave segredos ou credenciais.`
+        : `Ela nasce como proposta; ao fim da tarefa, liste as propostas da sessão e pergunte quais aprovar (\`agentwsmmga memory status <id> approved\`). Nunca aprove sozinho e nunca grave segredos ou credenciais.`;
     return `
 
 **Contexto Persistido do projeto (memórias do pack ${pack}):**
@@ -31,13 +92,17 @@ function memoryDirective(agentId, pack) {
   Para uma visão geral barata, leia \`.agentwsmmga/INDEX.md\` (uma linha por memória). Para aprofundar, use \`agentwsmmga memory search <palavras> --pack ${pack}\` ou \`agentwsmmga memory get <id>\`.
 - Decisões aprovadas prevalecem sobre propostas. Consulte rejeitadas ou substituídas (\`--include-inactive\`) só quando precisar entender por que um caminho foi descartado.
 - Ao usar uma memória, cite o id dela. Se ela conflitar com o código ou com o pedido atual, aponte o conflito ao usuário.
-- **Registre durante a conversa, não só no fim.** Sempre que o usuário fechar uma decisão estrutural (arquitetura, stack ou engine, critério do projeto, regra de negócio, padrão de código, pilar ou mecânica), registre na hora:
+- **Registre durante a conversa, não só no fim.** Sempre que ${autonomy === 'autonoma' ? 'você ou o usuário fecharem' : 'o usuário fechar'} uma decisão estrutural (arquitetura, stack ou engine, critério do projeto, regra de negócio, padrão de código, pilar ou mecânica), registre na hora:
   \`agentwsmmga memory add --pack ${pack} --type <tipo> --title "<título curto>" --body "<decisão e motivo, em até 5 linhas>" --tags <temas> --source "conversa AAAA-MM-DD: <assunto>"\`
-  Se a decisão substituir outra, use \`--supersedes <id>\`. Ela nasce como proposta; ao fim da tarefa, liste as propostas da sessão e pergunte quais aprovar (\`agentwsmmga memory status <id> approved\`). Nunca aprove sozinho e nunca grave segredos ou credenciais.
+  Se a decisão substituir outra, use \`--supersedes <id>\`. ${approval}
 - As memórias ficam em \`.agentwsmmga/\` e são versionadas com o código: inclua esses arquivos no commit da tarefa.
 - Se o comando \`agentwsmmga\` não estiver disponível, siga com a documentação do projeto.`;
 }
-/** Acrescenta a diretiva de memória do pack ao fim do conteúdo de cada persona. */
-function withMemory(agents, pack) {
-    return agents.map(agent => ({ ...agent, content: agent.content + memoryDirective(agent.id.replace('agent-wsmmga-', ''), pack) }));
+/** Acrescenta ao fim de cada persona as regras do modo autônomo (se ligado) e a diretiva de memória do pack. */
+function withMemory(agents, pack, autonomy = 'guiada') {
+    return agents.map(agent => {
+        const id = agent.id.replace('agent-wsmmga-', '');
+        const auto = autonomy === 'autonoma' ? autonomyDirective(id, pack) : '';
+        return { ...agent, content: agent.content + auto + memoryDirective(id, pack, autonomy) };
+    });
 }

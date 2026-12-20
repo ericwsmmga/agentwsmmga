@@ -51,13 +51,15 @@ const path = __importStar(require("path"));
 const generate_1 = require("../generate");
 const store_1 = require("../memory/store");
 const packs_1 = require("../packs");
+const personas_1 = require("../personas");
 const scan_1 = require("../server/scan");
 exports.KEEP_BACKUPS = 5;
 /** Lê nome e tom da seção "Contexto do Usuário" de uma skill gerada. */
 function readUserContext(content) {
     const name = /^- Nome: (.+)$/m.exec(content)?.[1].trim();
     const tone = /^- Tom de voz: (.+)$/m.exec(content)?.[1].trim();
-    return { name: name || undefined, tone: tone || undefined };
+    const autonomy = (0, personas_1.autonomyFromLabel)(/^- Modo: (.+)$/m.exec(content)?.[1]);
+    return { name: name || undefined, tone: tone || undefined, ...(autonomy ? { autonomy } : {}) };
 }
 function mostCommon(values) {
     const counts = new Map();
@@ -100,7 +102,8 @@ function findInstallations(home, projects) {
         ...g,
         envs: [...g.envs].sort(),
         name: mostCommon(contexts.map(c => c.name)),
-        tone: mostCommon(contexts.map(c => c.tone))
+        tone: mostCommon(contexts.map(c => c.tone)),
+        autonomy: mostCommon(contexts.map(c => c.autonomy))
     }));
 }
 /**
@@ -193,6 +196,7 @@ function updateSkills(home, installs, backupRoot = backupsRoot()) {
             packs: [i.pack],
             name: i.name,
             tone: i.tone,
+            autonomy: i.autonomy,
             dir: i.scope === 'project' ? i.location : undefined,
             home
         });

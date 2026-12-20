@@ -302,3 +302,18 @@ test('Windows usa npm.cmd com shell, e só versões x.y.z chegam até ele', asyn
   assert.equal(calls[1].command, process.execPath);
   assert.ok(!calls[1].shell, 'o binário novo roda sem shell');
 });
+
+test('update mantém o modo guiado de quem escolheu e leva as skills antigas (sem modo) para o autônomo', () => {
+  generate({ envs: ['claude-code'], scope: 'global', packs: ['games'], name: 'Eric', tone: 'direto', home, autonomy: 'guiada' });
+  generate({ envs: ['claude-code'], scope: 'global', packs: ['software'], name: 'Eric', tone: 'direto', home });
+  // Skill gerada antes dos modos: sem a linha "- Modo:".
+  const po = skill(home, 'agent-wsmmga-software-po');
+  fs.writeFileSync(po, read(po).replace(/\n- Modo: autônomo/, ''));
+  assert.equal(readUserContext(read(po)).autonomy, undefined);
+
+  const found = findInstallations(home, []);
+  assert.equal(found.find(i => i.pack === 'games').autonomy, 'guiada');
+  updateSkills(home, found, backups);
+  assert.match(read(skill(home, 'agent-wsmmga-games-gd')), /- Modo: guiado/);
+  assert.match(read(po), /- Modo: autônomo/);
+});

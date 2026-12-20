@@ -193,7 +193,8 @@ export function createApp(options: AppOptions) {
         tone: String(body.tone ?? '').slice(0, 80),
         dir: scope === 'project' ? existingDir(body.dir, 'dir') : undefined,
         home: options.home,
-        clean: body.clean === true
+        clean: body.clean === true,
+        autonomy: body.autonomy === 'guiada' ? 'guiada' : 'autonoma'
       });
       return send(res, 200, {
         agents: result.agents.map(a => a.id),
