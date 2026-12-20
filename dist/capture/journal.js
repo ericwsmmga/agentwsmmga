@@ -41,6 +41,7 @@ exports.readErrors = readErrors;
 exports.readSessions = readSessions;
 exports.pruneJournal = pruneJournal;
 exports.recordMemoryEvent = recordMemoryEvent;
+exports.recordPlanVerdictEvent = recordPlanVerdictEvent;
 const crypto = __importStar(require("crypto"));
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
@@ -208,5 +209,28 @@ function recordMemoryEvent(kind, memory, repoRoot) {
     }
     catch (err) {
         recordError('memory-event', err);
+    }
+}
+/** Veredito do usuário numa parada do modo autônomo: alimenta a taxa de acerto das personas. */
+function recordPlanVerdictEvent(plan, stop, result, repoRoot) {
+    try {
+        if (!(0, config_1.resolveCapture)(repoRoot).enabled)
+            return;
+        const time = new Date().toISOString();
+        appendEvents([{
+                v: 1,
+                id: eventId('agentwsmmga', 'plan.verdict', plan.id, stop, result, time),
+                tool: 'agentwsmmga',
+                adapter: 'cli',
+                kind: 'plan.verdict',
+                time,
+                session: { id: `cli-${time.slice(0, 10)}`, project: repoRoot, title: 'Memórias (CLI e painel)' },
+                actor: { type: 'user' },
+                data: { planId: plan.id, stop, result, author: plan.author, pack: plan.pack, title: plan.title.slice(0, 120) },
+                sourceRef: { file: plan.file }
+            }]);
+    }
+    catch (err) {
+        recordError('plan-verdict', err);
     }
 }

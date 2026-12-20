@@ -16,7 +16,8 @@ const KIND: Record<string, { icon: string; label: string }> = {
   'change.commit': { icon: '⎇', label: 'commits' },
   'context.compact': { icon: '⚡', label: 'compactações' },
   'memory.proposed': { icon: '📝', label: 'memórias propostas' },
-  'memory.decided': { icon: '✅', label: 'decisões de memória' }
+  'memory.decided': { icon: '✅', label: 'decisões de memória' },
+  'plan.verdict': { icon: '🎯', label: 'vereditos nas paradas' }
 };
 
 function describe(e: CaptureEvent): string {
@@ -34,6 +35,7 @@ function describe(e: CaptureEvent): string {
     case 'context.compact': return `contexto compactado (${d.trigger === 'manual' ? 'manual' : 'automático'})`;
     case 'memory.proposed': return `memória proposta: ${d.title} (${d.memoryId})`;
     case 'memory.decided': return `memória ${d.memoryId} → ${d.status}`;
+    case 'plan.verdict': return `${d.stop} · ${d.result} · ${d.title}`;
     default: return e.kind;
   }
 }

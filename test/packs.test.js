@@ -66,6 +66,9 @@ test('modo autônomo: todas as personas decidem pelo recomendado, se refutam e t
     assert.match(text, /Regra de evidência/, agent.id);
     assert.match(text, /\*\*Seu papel no fluxo:\*\*/, `${agent.id} sem papel no fluxo`);
     assert.match(text, /memory approve --plan/, agent.id);
+    const short = agent.id.replace('agent-wsmmga-', '');
+    assert.ok(text.includes(`--by ${short}`), `${agent.id} sem autoria nas decisões`);
+    assert.match(text, /plan verdict <id> <parada-1\|parada-2> <aprovado\|ajustado\|rejeitado>/, agent.id);
     assert.doesNotMatch(text, /Diretiva de Transição|sugira nova conversa|oriente o usuário a encaminhar/, `${agent.id} ainda manda abrir conversa nova`);
   }
 });

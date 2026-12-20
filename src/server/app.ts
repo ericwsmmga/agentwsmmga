@@ -1,3 +1,4 @@
+import { computeAccuracy } from '../stats/accuracy';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
@@ -161,6 +162,11 @@ export function createApp(options: AppOptions) {
           .map(m => ({ ...m, file: m.scope === 'repo' ? path.relative(repo.root, m.file) : m.file }))
           .sort((a, b) => b.updated.localeCompare(a.updated))
       });
+    }
+
+    if (method === 'GET' && url.pathname === '/api/accuracy') {
+      const repo = resolveRepo(existingDir(url.searchParams.get('repo') ?? options.defaultProject, 'repo'));
+      return send(res, 200, { repo, ...computeAccuracy(repo) });
     }
 
     if (method === 'POST' && url.pathname === '/api/memories/status') {
