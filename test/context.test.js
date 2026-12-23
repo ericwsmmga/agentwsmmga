@@ -141,3 +141,9 @@ test('arquivo inválido vira aviso, sem quebrar a carga', () => {
 test('ids com path traversal são recusados', () => {
   assert.throws(() => findMemory(repo, '../../etc/passwd'));
 });
+
+test('o contexto avisa que memória proposta é informação, não regra', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentwsmmga-ctx-'));
+  const text = renderContextMarkdown(buildContext({ agent: 'software-dev', repo: resolveRepo(root), goal: '' }));
+  assert.match(text, /Proposta é informação, não regra/);
+});

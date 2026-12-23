@@ -46,6 +46,13 @@ const MIME: Record<string, string> = {
   '.json': 'application/json; charset=utf-8'
 };
 
+/** Impede que outro site abra o painel num iframe (clique induzido) e que o navegador adivinhe o tipo do conteúdo. */
+const SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff'
+};
+
 function send(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -337,6 +344,7 @@ export function createApp(options: AppOptions) {
   }
 
   const server = http.createServer((req, res) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     if (!trustedRequest(req, port)) {
       send(res, 403, { error: 'Requisição recusada: o painel só atende 127.0.0.1/localhost.' });
       return;

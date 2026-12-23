@@ -36,7 +36,7 @@ function call(method, urlPath, { body, headers = {} } = {}) {
       res.on('end', () => {
         let json;
         try { json = JSON.parse(text); } catch { json = undefined; }
-        resolve({ status: res.statusCode, json, text, type: res.headers['content-type'] });
+        resolve({ status: res.statusCode, json, text, type: res.headers['content-type'], headers: res.headers });
       });
     });
     req.on('error', reject);
@@ -316,6 +316,21 @@ test('recusa Host e Origin de fora (DNS rebinding e requisição forjada)', asyn
   assert.equal(origin.status, 403);
   const local = await call('GET', '/api/meta', { headers: { host: `localhost:${port}`, origin: `http://localhost:${port}` } });
   assert.equal(local.status, 200);
+});
+
+test('toda resposta impede iframe de outro site e adivinhação de tipo', async () => {
+  const responses = [
+    await call('GET', '/'),
+    await call('GET', '/api/meta'),
+    await call('GET', '/api/nao-existe'),
+    await call('GET', '/api/meta', { headers: { host: 'evil.test' } })
+  ];
+  assert.deepEqual(responses.map(r => r.status), [200, 200, 404, 403]);
+  for (const r of responses) {
+    assert.equal(r.headers['content-security-policy'], "frame-ancestors 'none'");
+    assert.equal(r.headers['x-frame-options'], 'DENY');
+    assert.equal(r.headers['x-content-type-options'], 'nosniff');
+  }
 });
 
 test('serve o front-end com fallback para index.html e sem sair da pasta', async () => {
