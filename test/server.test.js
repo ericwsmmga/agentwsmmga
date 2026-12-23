@@ -36,7 +36,7 @@ function call(method, urlPath, { body, headers = {} } = {}) {
       res.on('end', () => {
         let json;
         try { json = JSON.parse(text); } catch { json = undefined; }
-        resolve({ status: res.statusCode, json, text, type: res.headers['content-type'] });
+        resolve({ status: res.statusCode, json, text, type: res.headers['content-type'], headers: res.headers });
       });
     });
     req.on('error', reject);
@@ -151,7 +151,7 @@ test('scanInstalled lista skills e subagentes por escopo, pack e ambiente, marca
   assert.equal(gd.scope, 'project');
   assert.equal(gd.pack, 'games');
   assert.deepEqual(gd.envs, ['claude-code']);
-  assert.equal(found.filter(a => a.kind === 'subagent').length, 11);
+  assert.equal(found.filter(a => a.kind === 'subagent').length, 12);
   const old = found.find(a => a.id === 'agent-wsmmga-dev');
   assert.equal(old.legacy, true);
   assert.equal(old.scope, 'global');
@@ -254,8 +254,8 @@ test('POST /api/uninstall limpa nomes antigos ou tudo do destino', async () => {
   assert.equal(accuracy.status, 200);
   assert.equal(accuracy.json.total.answered, 0);
   assert.deepEqual(accuracy.json.agents, []);
-  // 8 skills + 5 subagentes do pack software
-  assert.equal(all.json.removed.length, 13);
+  // 8 skills + 6 subagentes do pack software
+  assert.equal(all.json.removed.length, 14);
   const global = await call('POST', '/api/uninstall', { body: { scope: 'global' } });
   assert.equal(global.status, 200);
   const bad = await call('POST', '/api/uninstall', { body: { scope: 'project', dir: 'relativo' } });
@@ -316,6 +316,21 @@ test('recusa Host e Origin de fora (DNS rebinding e requisição forjada)', asyn
   assert.equal(origin.status, 403);
   const local = await call('GET', '/api/meta', { headers: { host: `localhost:${port}`, origin: `http://localhost:${port}` } });
   assert.equal(local.status, 200);
+});
+
+test('toda resposta impede iframe de outro site e adivinhação de tipo', async () => {
+  const responses = [
+    await call('GET', '/'),
+    await call('GET', '/api/meta'),
+    await call('GET', '/api/nao-existe'),
+    await call('GET', '/api/meta', { headers: { host: 'evil.test' } })
+  ];
+  assert.deepEqual(responses.map(r => r.status), [200, 200, 404, 403]);
+  for (const r of responses) {
+    assert.equal(r.headers['content-security-policy'], "frame-ancestors 'none'");
+    assert.equal(r.headers['x-frame-options'], 'DENY');
+    assert.equal(r.headers['x-content-type-options'], 'nosniff');
+  }
 });
 
 test('serve o front-end com fallback para index.html e sem sair da pasta', async () => {

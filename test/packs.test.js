@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { buildAgents, parsePacks, renderSkill, packOf } = require('../dist/personas');
+const { buildAgents, parsePacks, renderSkill, renderReference, REFERENCE_MARKER, packOf } = require('../dist/personas');
 const { generate, uninstall } = require('../dist/generate');
 const { addMemory, loadMemories, resolveRepo, renderIndex } = require('../dist/memory/store');
 const { normalizeAgent } = require('../dist/memory/types');
@@ -16,7 +16,7 @@ const CLI = path.join(__dirname, '..', 'dist', 'index.js');
 const FIXTURES = path.join(__dirname, 'fixtures', 'software');
 const FIXTURES_GUIDED = path.join(__dirname, 'fixtures', 'software-guiada');
 const ids = agents => agents.map(a => a.id);
-const SOFT_SUBS = ['wsmmga-software-implementer.md', 'wsmmga-software-plan-critic.md', 'wsmmga-software-researcher.md', 'wsmmga-software-security-auditor.md', 'wsmmga-software-test-runner.md'];
+const SOFT_SUBS = ['wsmmga-software-implementer.md', 'wsmmga-software-plan-critic.md', 'wsmmga-software-researcher.md', 'wsmmga-software-security-auditor.md', 'wsmmga-software-security-verifier.md', 'wsmmga-software-test-runner.md'];
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'agentwsmmga-packs-'));
@@ -194,7 +194,7 @@ test('subagentes wsmmga-games-* só saem com claude-code + games, sem os do soft
   const agentsDir = path.join(both, '.claude', 'agents');
   assert.deepEqual(fs.readdirSync(agentsDir).sort(), [
     'wsmmga-games-asset-pipeline.md', 'wsmmga-games-asset-scout.md', 'wsmmga-games-audio-scout.md', 'wsmmga-games-content-ideator.md', 'wsmmga-games-design-critic.md',
-    'wsmmga-games-integration-critic.md', 'wsmmga-games-playtest-critic.md', 'wsmmga-games-polish-implementer.md', 'wsmmga-games-researcher.md',
+    'wsmmga-games-integration-critic.md', 'wsmmga-games-integrity-auditor.md', 'wsmmga-games-playtest-critic.md', 'wsmmga-games-polish-implementer.md', 'wsmmga-games-researcher.md',
     'wsmmga-games-tech-auditor.md', 'wsmmga-games-visual-critic.md'
   ]);
   const implementer = fs.readFileSync(path.join(agentsDir, 'wsmmga-games-polish-implementer.md'), 'utf8');
@@ -262,8 +262,8 @@ test('uninstall remove tudo do agentwsmmga do destino, e só o que foi gerado po
   assert.deepEqual(legacyOnly, []);
 
   const removed = uninstall({ scope: 'project', dir });
-  // 24 skills x 3 pastas (claude, agents, gemini) - 1 com arquivo extra + 16 subagentes (11 games + 5 software)
-  assert.equal(removed.length, 24 * 3 - 1 + 16);
+  // 24 skills x 3 pastas (claude, agents, gemini) - 1 com arquivo extra + 18 subagentes (12 games + 6 software)
+  assert.equal(removed.length, 24 * 3 - 1 + 18);
   assert.deepEqual(fs.readdirSync(skills).sort(), ['agent-wsmmga-software-dev', 'minha-skill']);
   assert.deepEqual(fs.readdirSync(agents), ['wsmmga-meu.md']);
   assert.deepEqual(fs.readdirSync(path.join(dir, '.agents', 'skills')), []);
@@ -274,18 +274,18 @@ test('generate com clean reinstala do zero: tira o pack que não foi marcado', (
   const dir = tmpDir();
   generate({ envs: ['claude-code'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
   const result = generate({ envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir, clean: true });
-  assert.equal(result.removed.length, 24 + 16);
+  assert.equal(result.removed.length, 24 + 18);
   const skills = fs.readdirSync(path.join(dir, '.claude', 'skills'));
   assert.equal(skills.length, 8);
   assert.ok(skills.every(s => s.startsWith('agent-wsmmga-software-')));
-  assert.deepEqual(fs.readdirSync(path.join(dir, '.claude', 'agents')).sort(), ['wsmmga-software-implementer.md', 'wsmmga-software-plan-critic.md', 'wsmmga-software-researcher.md', 'wsmmga-software-security-auditor.md', 'wsmmga-software-test-runner.md']);
+  assert.deepEqual(fs.readdirSync(path.join(dir, '.claude', 'agents')).sort(), ['wsmmga-software-implementer.md', 'wsmmga-software-plan-critic.md', 'wsmmga-software-researcher.md', 'wsmmga-software-security-auditor.md', 'wsmmga-software-security-verifier.md', 'wsmmga-software-test-runner.md']);
 
   const out = runCli(['--env', 'claude-code', '--name', 'Eric', '--tone', 'direto', '--pack', 'games', '--dir', dir, '--clean']);
-  assert.match(out.stdout, /Reinstalação limpa: 13 skill/);
+  assert.match(out.stdout, /Reinstalação limpa: 14 skill/);
   assert.equal(fs.readdirSync(path.join(dir, '.claude', 'skills')).length, 16);
 });
 
-test('pack software gera os 5 subagentes wsmmga-software-* com o mínimo de ferramentas', () => {
+test('pack software gera os 6 subagentes wsmmga-software-* com o mínimo de ferramentas', () => {
   const dir = tmpDir();
   const result = generate({ envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir });
   const agentsDir = path.join(dir, '.claude', 'agents');
@@ -371,6 +371,76 @@ test('subagentes novos do games: integration-critic só lê, audio-scout não ba
   const pipeline = read('wsmmga-games-asset-pipeline');
   assert.match(pipeline, /isolation: worktree\n---/);
   assert.match(pipeline, /não baixe nada e não instale nada/);
+});
+
+test('portão de segurança: referências ao lado da skill, citadas nela e só do próprio pack', () => {
+  const dir = tmpDir();
+  generate({ envs: ['claude-code', 'codex'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
+  const expected = {
+    'agent-wsmmga-software-security': ['cadeia-e-ci.md', 'confiabilidade.md', 'ia-e-agentes.md', 'incidente.md', 'portao.md', 'software.md'],
+    'agent-wsmmga-games-qa': ['integridade.md']
+  };
+  for (const root of ['.claude', '.agents']) {
+    for (const id of fs.readdirSync(path.join(dir, root, 'skills'))) {
+      const refs = path.join(dir, root, 'skills', id, 'references');
+      if (!expected[id]) { assert.equal(fs.existsSync(refs), false, id); continue; }
+      assert.deepEqual(fs.readdirSync(refs).sort(), expected[id]);
+      const skill = fs.readFileSync(path.join(refs, '..', 'SKILL.md'), 'utf8');
+      const other = id.includes('-games-') ? 'software' : 'games';
+      for (const f of expected[id]) {
+        const text = fs.readFileSync(path.join(refs, f), 'utf8');
+        assert.ok(skill.includes(f), `${id} não cita ${f}`);
+        assert.ok(text.startsWith(REFERENCE_MARKER), f);
+        assert.doesNotMatch(text, new RegExp(`wsmmga-${other}-|security-gate`), f);
+      }
+    }
+  }
+  const gate = fs.readFileSync(path.join(dir, '.claude', 'skills', 'agent-wsmmga-software-security', 'references', 'portao.md'), 'utf8');
+  assert.match(gate, /NÃO SUBIR:/);
+  assert.match(gate, /"Não verificado" nunca vira "ok"/);
+  assert.equal((gate.match(/^\| \d+ \|/gm) ?? []).length, 12);
+});
+
+test('referências: gerar de novo atualiza as nossas, tira as antigas e nunca toca nas do usuário', () => {
+  const dir = tmpDir();
+  const opts = { envs: ['claude-code'], scope: 'project', packs: ['software'], name: 'Eric', tone: 'direto', dir };
+  generate(opts);
+  const skill = path.join(dir, '.claude', 'skills', 'agent-wsmmga-software-security');
+  const ref = f => path.join(skill, 'references', f);
+  fs.writeFileSync(ref('portao.md'), `${REFERENCE_MARKER}\nversão velha\n`);
+  fs.writeFileSync(ref('extinta.md'), renderReference({ name: 'extinta', content: 'saiu' }));
+  fs.writeFileSync(ref('minha.md'), 'do usuário');
+  fs.writeFileSync(ref('software.md'), 'reescrita pelo usuário');
+  generate(opts);
+  assert.match(fs.readFileSync(ref('portao.md'), 'utf8'), /Piso mínimo|piso mínimo/);
+  assert.equal(fs.existsSync(ref('extinta.md')), false);
+  assert.equal(fs.readFileSync(ref('minha.md'), 'utf8'), 'do usuário');
+  assert.equal(fs.readFileSync(ref('software.md'), 'utf8'), 'reescrita pelo usuário');
+  // Com arquivo do usuário dentro, a remoção deixa a pasta inteira; sem ele, sai tudo.
+  assert.ok(!uninstall({ scope: 'project', dir }).includes(skill));
+  assert.equal(fs.existsSync(ref('minha.md')), true);
+  fs.rmSync(ref('minha.md'));
+  fs.rmSync(ref('software.md'));
+  assert.ok(uninstall({ scope: 'project', dir }).includes(skill));
+  assert.equal(fs.existsSync(skill), false);
+});
+
+test('descrição de subagente sai entre aspas: dois-pontos no texto não quebra o YAML', () => {
+  const dir = tmpDir();
+  generate({ envs: ['claude-code'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
+  const agents = path.join(dir, '.claude', 'agents');
+  for (const f of fs.readdirSync(agents)) assert.match(fs.readFileSync(path.join(agents, f), 'utf8'), /^description: ".*"$/m, f);
+});
+
+test('verifier só lê e tenta derrubar; integrity-auditor não opina sobre balanceamento', () => {
+  const dir = tmpDir();
+  generate({ envs: ['claude-code'], scope: 'project', packs: ['software', 'games'], name: 'Eric', tone: 'direto', dir });
+  const read = name => fs.readFileSync(path.join(dir, '.claude', 'agents', `${name}.md`), 'utf8');
+  assert.match(read('wsmmga-software-security-verifier'), /tools: Read, Grep, Glob\nmodel: sonnet\n---/);
+  assert.match(read('wsmmga-software-security-verifier'), /CONFIRMADO[\s\S]*DESCARTADO[\s\S]*INCONCLUSIVO/);
+  assert.match(read('wsmmga-software-security-auditor'), /agent-wsmmga-software-security/);
+  assert.match(read('wsmmga-games-integrity-auditor'), /agent-wsmmga-games-qa/);
+  assert.match(read('wsmmga-games-integrity-auditor'), /Balanceamento e diversão são do GD/);
 });
 
 test('generate no escopo global usa o home informado e valida as entradas', () => {

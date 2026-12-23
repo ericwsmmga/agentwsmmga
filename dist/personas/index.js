@@ -1,12 +1,14 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LEGACY_SKILL_IDS = exports.PACK_LABELS = exports.packOf = exports.PACKS = exports.renderSubagent = exports.LEGACY_SUBAGENTS = exports.SUBAGENTS = exports.autonomyFromLabel = exports.isAutonomy = exports.AUTONOMY_MODES = exports.renderSkill = void 0;
+exports.LEGACY_SKILL_IDS = exports.PACK_LABELS = exports.packOf = exports.PACKS = exports.renderSubagent = exports.LEGACY_SUBAGENTS = exports.SUBAGENTS = exports.autonomyFromLabel = exports.isAutonomy = exports.AUTONOMY_MODES = exports.REFERENCE_MARKER = exports.renderReference = exports.renderSkill = void 0;
 exports.parsePacks = parsePacks;
 exports.buildAgents = buildAgents;
 const games_1 = require("./games");
 const software_1 = require("./software");
 var shared_1 = require("./shared");
 Object.defineProperty(exports, "renderSkill", { enumerable: true, get: function () { return shared_1.renderSkill; } });
+Object.defineProperty(exports, "renderReference", { enumerable: true, get: function () { return shared_1.renderReference; } });
+Object.defineProperty(exports, "REFERENCE_MARKER", { enumerable: true, get: function () { return shared_1.REFERENCE_MARKER; } });
 Object.defineProperty(exports, "AUTONOMY_MODES", { enumerable: true, get: function () { return shared_1.AUTONOMY_MODES; } });
 Object.defineProperty(exports, "isAutonomy", { enumerable: true, get: function () { return shared_1.isAutonomy; } });
 Object.defineProperty(exports, "autonomyFromLabel", { enumerable: true, get: function () { return shared_1.autonomyFromLabel; } });

@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Environment, Scope, baseDirFor, generate, skillRootFor } from '../generate';
+import { Environment, Scope, baseDirFor, generate, referenceFiles, skillRootFor } from '../generate';
 import { globalBaseDir } from '../memory/store';
 import { Pack, toPack } from '../packs';
 import { Autonomy, autonomyFromLabel } from '../personas';
@@ -110,13 +110,13 @@ export function leftOutProjects(home: string, included: string[], known: string[
   return findInstallations(home, others).filter(i => i.scope === 'project');
 }
 
-/** Todos os arquivos do agentwsmmga (skills e subagentes, nomes antigos inclusive) nas pastas informadas. */
+/** Todos os arquivos do agentwsmmga (skills, referências e subagentes, nomes antigos inclusive) nas pastas informadas. */
 function ourFiles(home: string, installs: Installation[]): string[] {
   const projects = installs.filter(i => i.scope === 'project').map(i => i.location);
   const locations = new Set(installs.map(i => `${i.scope}\0${i.location}`));
   return scanInstalled(home, projects)
     .filter(a => locations.has(`${a.scope}\0${a.location}`))
-    .map(a => a.file);
+    .flatMap(a => a.kind === 'skill' ? [a.file, ...referenceFiles(path.dirname(a.file))] : [a.file]);
 }
 
 export function backupsRoot(): string {
@@ -229,9 +229,15 @@ export function rollback(root = backupsRoot()): RollbackResult | undefined {
     if (keep.has(file) || !fs.existsSync(file)) continue;
     fs.rmSync(file);
     removed.push(file);
-    // Pasta de skill que ficou vazia sai junto.
+    // Pasta de skill (e a de referências) que ficou vazia sai junto; a de subagentes fica.
     const parent = path.dirname(file);
-    if (path.basename(file) === 'SKILL.md' && fs.readdirSync(parent).length === 0) fs.rmdirSync(parent);
+    const empty = (dir: string) => fs.existsSync(dir) && fs.readdirSync(dir).length === 0;
+    if (path.basename(parent) === 'references') {
+      if (empty(parent)) fs.rmdirSync(parent);
+      if (empty(path.dirname(parent))) fs.rmdirSync(path.dirname(parent));
+    } else if (path.basename(file) === 'SKILL.md' && empty(parent)) {
+      fs.rmdirSync(parent);
+    }
   }
   const restored: string[] = [];
   for (const file of manifest.files) {

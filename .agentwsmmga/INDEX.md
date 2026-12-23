@@ -17,3 +17,4 @@
 
 ### Decisões arquiteturais
 - Update pela CLI + skill de mantenedor local — `dec-20261217-update-pela-cli-skill-de-mantenedor-loca-5f86`
+- [proposta] Portão de segurança dentro da Trinity, com referências sob demanda — `dec-20261223-portao-de-seguranca-dentro-da-trinity-co-4051`

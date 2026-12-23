@@ -27,18 +27,19 @@ Pack **software**:
 *   **`agent-wsmmga-software-po` (Product Owner - Professor Xavier):** Extrai requisitos de negócio, cria histórias de usuário e estabelece critérios de aceite.
 *   **`agent-wsmmga-software-dev` (Dev Senior - Neo):** Implementa requisitos com clareza arquitetural, segurança e foco em testes.
 *   **`agent-wsmmga-software-db` (Especialista BD - A Oráculo):** Modela dados, consultas e decisões de persistência.
-*   **`agent-wsmmga-software-security` (Segurança - Trinity):** Modelo de ameaças (STRIDE e riscos de IA), OWASP Top 10, segredos, dependências e dados pessoais (LGPD). Achados críticos e altos bloqueiam a entrega; nunca ataca sistemas de terceiros ou de produção.
+*   **`agent-wsmmga-software-security` (Segurança - Trinity):** Modelo de ameaças (STRIDE e riscos de IA), OWASP Top 10, segredos, dependências e dados pessoais (LGPD). Antes de subir, roda o **portão**: 12 verificações com evidência e o veredito SUBIR, SUBIR COM RESSALVAS ou NÃO SUBIR. Também orienta em caso de chave vazada e inspeciona skill ou MCP de terceiros. Achados críticos e altos bloqueiam a entrega; nunca ataca sistemas de terceiros ou de produção.
 *   **`agent-wsmmga-software-devops` (DevOps e Plataforma - Scotty):** CI/CD, release, ambientes, deploy e rollback, observabilidade e infraestrutura como código. Deploy e mudança de infraestrutura real sempre pedem o seu ok.
 *   **`agent-wsmmga-software-review` (Revisor de Código - Gandalf):** Revisa alterações contra os requisitos, segurança e padrões do projeto.
 *   **`agent-wsmmga-software-qa` (Qualidade - Exterminador T-800):** Planeja validações para fluxos principais, alternativos e cenários de borda.
 *   **`agent-wsmmga-software-commit` (Especialista de Versionamento - Dr. Emmett Brown):** Organiza branches e commits de acordo com os padrões definidos pelo projeto.
 
-No Claude Code, o pack software também gera 5 subagentes em `.claude/agents/`, cada um com o mínimo de ferramentas:
+No Claude Code, o pack software também gera 6 subagentes em `.claude/agents/`, cada um com o mínimo de ferramentas:
 
 | Subagente | Ferramentas | Para quê |
 | --- | --- | --- |
 | `wsmmga-software-plan-critic` | só leitura | Refuta o plano e a arquitetura antes da parada 1 |
-| `wsmmga-software-security-auditor` | leitura + comandos | Varre dependências, segredos versionados, rotas sem autorização e entrada sem validação |
+| `wsmmga-software-security-auditor` | leitura + comandos | Varre acesso, injeção, segredos, dependências, CI e confiabilidade, seguindo o dado da entrada até o dano |
+| `wsmmga-software-security-verifier` | só leitura | Tenta derrubar cada achado do auditor: confirmado, descartado ou inconclusivo |
 | `wsmmga-software-researcher` | leitura + web | Compara bibliotecas, padrões e APIs, sempre com link |
 | `wsmmga-software-test-runner` | leitura + comandos | Roda testes, lint e build e devolve só o resumo e as falhas |
 | `wsmmga-software-implementer` | edição, numa worktree própria | Implementa tarefas independentes em paralelo |
@@ -56,7 +57,7 @@ Para suportar essa inteligência e entregar uma CLI rápida e universal, utiliza
 *   **Painel local:** React + Vite + Tailwind em `web/`, com build em `dist/web`, servido pela própria CLI (`agentwsmmga ui`) com `node:http`, sem dependências extras.
 *   **Memória:** arquivos Markdown com frontmatter em `.agentwsmmga/`, versionados com o código, e busca por palavras-chave, sem embeddings nem banco.
 
-A estrutura gerada contém uma skill `SKILL.md` por agente. Codex e Antigravity usam `.agents/skills/`; Claude Code usa `.claude/skills/`; Gemini usa `.gemini/skills/`. Assim, as personas ficam disponíveis no ambiente selecionado sem instalação adicional dentro da IDE.
+A estrutura gerada contém uma skill `SKILL.md` por agente. Personas com mais conhecimento (Segurança e QA de Jogos) levam também uma pasta `references/`, aberta só quando a tarefa pede. Codex e Antigravity usam `.agents/skills/`; Claude Code usa `.claude/skills/`; Gemini usa `.gemini/skills/`. Assim, as personas ficam disponíveis no ambiente selecionado sem instalação adicional dentro da IDE.
 
 ## 🚀 Como Utilizar (O Workflow)
 
@@ -239,7 +240,7 @@ Para projetos de jogo, use `--pack games` (ou marque **games** no assistente). �
 | `agent-wsmmga-games-playtest` | **Playtest e Game Feel:** scorecard de 7 dimensões e síntese de playtest. |
 | `agent-wsmmga-games-dev` | **Dev de Jogos:** implementa a partir do contrato de feature, na engine registrada em memória, e só conclui mudança visível depois de rodar o jogo. |
 | `agent-wsmmga-games-review` | **Review:** contrato de feature, custo por frame, números fixos no código. |
-| `agent-wsmmga-games-qa` | **QA:** critérios de aceite, casos de borda e exploits. |
+| `agent-wsmmga-games-qa` | **QA:** critérios de aceite, casos de borda, exploits e integridade (save, travas, economia, placar). |
 | `agent-wsmmga-games-commit` | **Commit:** sem builds nem caches; inclui `design/` e `.agentwsmmga/`. |
 | `agent-wsmmga-games-art` | **Diretor de Arte:** bíblia visual, auditoria, assets gratuitos com licença segura (CC0 primeiro), padronização na paleta e créditos em `docs/ASSET_CREDITS.md`. |
 | `agent-wsmmga-games-anim` | **Animação, VFX e Juice:** efeitos de impacto, morte e coleta, transições de UI e spritesheets, com foco em clareza e desempenho. |
@@ -266,7 +267,7 @@ agentwsmmga memory add --type game-design --title "Pilar: exploração recompens
 agentwsmmga memory add --pack games --type decision --title "Engine Godot 4" --body "..." --source "conversa 2026-12-16: engine"
 ```
 
-**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` e `wsmmga-games-asset-scout` (haiku), `wsmmga-games-design-critic`, `wsmmga-games-playtest-critic`, `wsmmga-games-visual-critic` e `wsmmga-games-content-ideator` (sonnet, só leitura), `wsmmga-games-tech-auditor` (sonnet, roda as verificações sem editar), `wsmmga-games-polish-implementer` (sonnet, edita numa worktree própria), `wsmmga-games-integration-critic` (sonnet, só leitura: conflitos entre design, números, visual, animação, áudio e UI antes da parada 1), `wsmmga-games-audio-scout` (haiku, busca sons CC0 sem baixar) e `wsmmga-games-asset-pipeline` (sonnet, renderiza modelos 3D em sprites com o Blender numa worktree própria). As skills delegam pesquisa, crítica e implementações independentes a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
+**Subagentes no Claude Code:** com claude-code + games, a CLI também gera em `.claude/agents/` os subagentes `wsmmga-games-researcher` e `wsmmga-games-asset-scout` (haiku), `wsmmga-games-design-critic`, `wsmmga-games-playtest-critic`, `wsmmga-games-visual-critic` e `wsmmga-games-content-ideator` (sonnet, só leitura), `wsmmga-games-tech-auditor` (sonnet, roda as verificações sem editar), `wsmmga-games-integrity-auditor` (sonnet, sem editar: save corrompido, travas, economia que duplica, placar burlável e falha de SDK), `wsmmga-games-polish-implementer` (sonnet, edita numa worktree própria), `wsmmga-games-integration-critic` (sonnet, só leitura: conflitos entre design, números, visual, animação, áudio e UI antes da parada 1), `wsmmga-games-audio-scout` (haiku, busca sons CC0 sem baixar) e `wsmmga-games-asset-pipeline` (sonnet, renderiza modelos 3D em sprites com o Blender numa worktree própria). As skills delegam pesquisa, crítica e implementações independentes a eles; nos outros ambientes, fazem essa etapa na própria conversa, de forma resumida.
 
 Guia completo: [docs/game-pack.md](docs/game-pack.md).
 

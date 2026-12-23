@@ -170,6 +170,7 @@ Quando `claude-code` e o pack `games` são escolhidos juntos, a CLI gera em `.cl
 | `wsmmga-games-content-ideator` | sonnet | Read, Grep, Glob | 4 a 6 cartões de conteúdo de uma categoria | Content, Sprint, Audit |
 | `wsmmga-games-polish-implementer` | sonnet | Read, Grep, Glob, Edit, Write, Bash | Uma tarefa de polimento ou conteúdo numa worktree própria (`isolation: worktree`), sem push nem merge | Sprint, Audit |
 | `wsmmga-games-tech-auditor` | sonnet | Read, Grep, Glob, Bash | Testes, build, peso, desempenho, arquitetura e checklist de publicação, sem editar | Audit |
+| `wsmmga-games-integrity-auditor` | sonnet | Read, Grep, Glob, Bash | Save corrompido, estados sem saída, economia, placar, segredos no pacote e falha de SDK, sem editar | QA, Launch |
 
 Subagentes começam sem ver a conversa. Por isso, as skills sempre passam no pedido os pilares, o core loop, a bíblia visual (resumo) e os arquivos relevantes. Isso mantém a conversa principal enxuta. Nos outros ambientes (Gemini, Codex, Antigravity), essa etapa é feita na própria conversa, de forma resumida.
 

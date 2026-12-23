@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AUTONOMY_MODES = void 0;
+exports.AUTONOMY_MODES = exports.REFERENCE_MARKER = void 0;
+exports.renderReference = renderReference;
+exports.yamlString = yamlString;
 exports.renderSkill = renderSkill;
 exports.transitionDirective = transitionDirective;
 exports.isAutonomy = isAutonomy;
@@ -9,6 +11,11 @@ exports.userContext = userContext;
 exports.autonomyDirective = autonomyDirective;
 exports.memoryDirective = memoryDirective;
 exports.withMemory = withMemory;
+/** Primeira linha de toda referência gerada: só arquivos com ela podem ser sobrescritos ou apagados. */
+exports.REFERENCE_MARKER = '<!-- gerado pelo agentwsmmga: edições se perdem no próximo update -->';
+function renderReference(ref) {
+    return `${exports.REFERENCE_MARKER}\n${ref.content}\n`;
+}
 /** Escapa um texto para uso seguro como string YAML entre aspas duplas. */
 function yamlString(value) {
     return '"' + value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ') + '"';
@@ -40,9 +47,9 @@ function userContext(name, tone, autonomy) {
 /** O que cada persona faz no fluxo autônomo: de quem recebe, quem refuta e para quem passa. */
 const FLOW = {
     'software-po': 'Refine o pedido em requisitos e critérios de aceite testáveis, crie o plano (`agentwsmmga plan new`) e passe a demanda ao `agent-wsmmga-software-dev` nesta conversa. Responda às objeções do Dev com evidência ou corrija os requisitos.',
-    'software-dev': 'Você conduz o fluxo técnico. (1) Refute os requisitos do PO antes de aceitar. (2) Monte o plano técnico e a arquitetura no arquivo do plano. (3) Peça a refutação do plano ao `agent-wsmmga-software-db` (se houver dados), ao `agent-wsmmga-software-security` (autenticação, entrada externa, dados pessoais ou dependência nova), ao `agent-wsmmga-software-devops` (build, CI, deploy, infraestrutura ou configuração) e ao `agent-wsmmga-software-review`; no Claude Code, o `wsmmga-software-plan-critic` faz uma refutação adversarial extra. (4) **Parada 1:** apresente plano, arquitetura, decisões automáticas, refutações e pendências, e espere o ok. (5) Implemente; envolva o DB nas migrações. (6) Peça o review do código (e a revisão de segurança, se a Segurança entrou no plano) e corrija os bloqueios. (7) **Parada 2:** mostre o que foi feito e as sugestões não aplicadas, e pergunte se segue para os testes com o `agent-wsmmga-software-qa` (ou rode você mesmo, se o usuário preferir).',
+    'software-dev': 'Você conduz o fluxo técnico. (1) Refute os requisitos do PO antes de aceitar. (2) Monte o plano técnico e a arquitetura no arquivo do plano. (3) Peça a refutação do plano ao `agent-wsmmga-software-db` (se houver dados), ao `agent-wsmmga-software-security` (autenticação, entrada externa, dados pessoais ou dependência nova), ao `agent-wsmmga-software-devops` (build, CI, deploy, infraestrutura ou configuração) e ao `agent-wsmmga-software-review`; no Claude Code, o `wsmmga-software-plan-critic` faz uma refutação adversarial extra. (4) **Parada 1:** apresente plano, arquitetura, decisões automáticas, refutações e pendências, e espere o ok. (5) Implemente; envolva o DB nas migrações. (6) Peça o review do código (e o portão de segurança, se a Segurança entrou no plano) e corrija os bloqueios. (7) **Parada 2:** mostre o que foi feito e as sugestões não aplicadas, e pergunte se segue para os testes com o `agent-wsmmga-software-qa` (ou rode você mesmo, se o usuário preferir).',
     'software-db': 'Refute o modelo de dados do plano do Dev (integridade, migração, índices, volume) com evidência; depois da parada 1, cuide das migrações. O que ficar sem consenso vira divergência na parada 1.',
-    'software-security': 'Refute o plano do Dev com o modelo de ameaças antes da parada 1; depois da implementação, revise o código. Achados críticos e altos voltam para o Dev corrigir antes da parada 2; os demais vão listados na parada 2.',
+    'software-security': 'Refute o plano do Dev com o modelo de ameaças antes da parada 1; depois da implementação e antes da parada 2, rode o portão no modo mudança (auditor → verifier → veredito) e anote o resultado no plano. NÃO SUBIR volta para o Dev; ressalvas e itens não verificados vão listados na parada 2. Antes de um release ou deploy, rode o portão completo.',
     'software-devops': 'Refute o plano do Dev no que for build, CI, deploy, ambiente e operação antes da parada 1; depois do ok, cuide do pipeline e da configuração. Deploy e mudança de infraestrutura real são sempre pendências do usuário.',
     'software-review': 'Antes da parada 1, refute o plano (padrões do projeto, decisões aprovadas, riscos). Depois da implementação, revise o código; os bloqueios voltam para o Dev corrigir antes da parada 2, e as sugestões vão listadas na parada 2.',
     'software-qa': 'Você entra depois da parada 2, quando o usuário disser que segue para os testes. Refute os critérios de aceite (são verificáveis?), rode os testes e reporte com a saída real dos comandos.',
@@ -59,7 +66,7 @@ const FLOW = {
     'games-audio': 'Proponha o mapa de áudio para o pacote do GD e refute anim e content (todo impacto tem som?). Download de som nunca é decidido sozinho: vai como pendência na parada 1.',
     'games-ui': 'Proponha HUD, menus e onboarding para o pacote do GD e refute o design pelo olhar do jogador (cada regra nova aparece na tela?).',
     'games-techart': 'Refute art e anim pelo orçamento (peso, memória, celular) e proponha o pipeline 3D → sprites quando houver modelos. Download e geração de modelo vão como pendência na parada 1.',
-    'games-launch': 'Você entra perto da publicação ou de uma atualização: refute a auditoria e o tech-auditor antes de publicar. Enviar para a plataforma é sempre do usuário.',
+    'games-launch': 'Você entra perto da publicação ou de uma atualização: refute a auditoria, o tech-auditor e o integrity-auditor antes de publicar. Enviar para a plataforma é sempre do usuário.',
     'games-content': 'Proponha conteúdo para o pacote do GD e responda às objeções do integration check; cada ideia passa pela pergunta-teste dos pilares.',
     'games-sprint': 'Monte o sprint pelo recomendado e mostre o plano na parada 1 antes de implementar; downloads de assets e mudanças de regra de jogo vão como pendências.',
     'games-audit': 'Diagnostique e priorize pelo recomendado; a parada 1 substitui as rodadas de autorização. Downloads de assets, dependências novas e mudanças de regra de jogo continuam pendências que só o usuário decide.'
