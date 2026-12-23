@@ -2,7 +2,7 @@ import { gamesPersonas } from './games';
 import { Autonomy, Persona } from './shared';
 import { softwarePersonas } from './software';
 
-export { renderSkill, Persona, Autonomy, AUTONOMY_MODES, isAutonomy, autonomyFromLabel } from './shared';
+export { renderSkill, renderReference, REFERENCE_MARKER, Persona, Reference, Autonomy, AUTONOMY_MODES, isAutonomy, autonomyFromLabel } from './shared';
 export { SUBAGENTS, LEGACY_SUBAGENTS, Subagent, renderSubagent } from './subagents';
 
 import { PACKS, Pack, toPack } from '../packs';

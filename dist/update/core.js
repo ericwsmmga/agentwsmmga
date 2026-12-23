@@ -133,13 +133,13 @@ function leftOutProjects(home, included, known) {
     const others = [...new Set(known.map(real))].filter(p => !inside.has(p) && p !== real(home));
     return findInstallations(home, others).filter(i => i.scope === 'project');
 }
-/** Todos os arquivos do agentwsmmga (skills e subagentes, nomes antigos inclusive) nas pastas informadas. */
+/** Todos os arquivos do agentwsmmga (skills, referências e subagentes, nomes antigos inclusive) nas pastas informadas. */
 function ourFiles(home, installs) {
     const projects = installs.filter(i => i.scope === 'project').map(i => i.location);
     const locations = new Set(installs.map(i => `${i.scope}\0${i.location}`));
     return (0, scan_1.scanInstalled)(home, projects)
         .filter(a => locations.has(`${a.scope}\0${a.location}`))
-        .map(a => a.file);
+        .flatMap(a => a.kind === 'skill' ? [a.file, ...(0, generate_1.referenceFiles)(path.dirname(a.file))] : [a.file]);
 }
 function backupsRoot() {
     return path.join((0, store_1.globalBaseDir)(), 'backups');
@@ -230,10 +230,18 @@ function rollback(root = backupsRoot()) {
             continue;
         fs.rmSync(file);
         removed.push(file);
-        // Pasta de skill que ficou vazia sai junto.
+        // Pasta de skill (e a de referências) que ficou vazia sai junto; a de subagentes fica.
         const parent = path.dirname(file);
-        if (path.basename(file) === 'SKILL.md' && fs.readdirSync(parent).length === 0)
+        const empty = (dir) => fs.existsSync(dir) && fs.readdirSync(dir).length === 0;
+        if (path.basename(parent) === 'references') {
+            if (empty(parent))
+                fs.rmdirSync(parent);
+            if (empty(path.dirname(parent)))
+                fs.rmdirSync(path.dirname(parent));
+        }
+        else if (path.basename(file) === 'SKILL.md' && empty(parent)) {
             fs.rmdirSync(parent);
+        }
     }
     const restored = [];
     for (const file of manifest.files) {

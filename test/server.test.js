@@ -151,7 +151,7 @@ test('scanInstalled lista skills e subagentes por escopo, pack e ambiente, marca
   assert.equal(gd.scope, 'project');
   assert.equal(gd.pack, 'games');
   assert.deepEqual(gd.envs, ['claude-code']);
-  assert.equal(found.filter(a => a.kind === 'subagent').length, 11);
+  assert.equal(found.filter(a => a.kind === 'subagent').length, 12);
   const old = found.find(a => a.id === 'agent-wsmmga-dev');
   assert.equal(old.legacy, true);
   assert.equal(old.scope, 'global');
@@ -254,8 +254,8 @@ test('POST /api/uninstall limpa nomes antigos ou tudo do destino', async () => {
   assert.equal(accuracy.status, 200);
   assert.equal(accuracy.json.total.answered, 0);
   assert.deepEqual(accuracy.json.agents, []);
-  // 8 skills + 5 subagentes do pack software
-  assert.equal(all.json.removed.length, 13);
+  // 8 skills + 6 subagentes do pack software
+  assert.equal(all.json.removed.length, 14);
   const global = await call('POST', '/api/uninstall', { body: { scope: 'global' } });
   assert.equal(global.status, 200);
   const bad = await call('POST', '/api/uninstall', { body: { scope: 'project', dir: 'relativo' } });

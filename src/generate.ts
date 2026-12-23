@@ -2,8 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  Autonomy, LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, SUBAGENTS, Subagent,
-  buildAgents, packOf, renderSkill, renderSubagent
+  Autonomy, LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, REFERENCE_MARKER, SUBAGENTS, Subagent,
+  buildAgents, packOf, renderReference, renderSkill, renderSubagent
 } from './personas';
 
 export type Environment = 'antigravity' | 'codex' | 'claude-code' | 'gemini';
@@ -86,13 +86,43 @@ export interface GenerateResult {
   removed: string[];
 }
 
-/** Só apaga uma pasta de skill se ela foi gerada pelo agentwsmmga (apenas um SKILL.md com o nome esperado). */
+const REFERENCES = 'references';
+
+function isOurReference(file: string): boolean {
+  try {
+    return fs.lstatSync(file).isFile() && fs.readFileSync(file, 'utf8').startsWith(REFERENCE_MARKER);
+  } catch {
+    return false;
+  }
+}
+
+/** Referências geradas pelo agentwsmmga numa pasta de skill (as do usuário, sem o marcador, ficam de fora). */
+export function referenceFiles(skillDir: string): string[] {
+  const dir = path.join(skillDir, REFERENCES);
+  return listDir(dir).filter(e => e.endsWith('.md')).map(e => path.join(dir, e)).filter(isOurReference);
+}
+
+/** Grava as referências da persona e tira as geradas que não existem mais. Nunca toca em arquivo sem o marcador. */
+function writeReferences(skillDir: string, agent: Persona) {
+  const dir = path.join(skillDir, REFERENCES);
+  const wanted = new Map((agent.references ?? []).map(ref => [path.join(dir, `${ref.name}.md`), renderReference(ref)]));
+  for (const file of referenceFiles(skillDir)) if (!wanted.has(file)) fs.rmSync(file);
+  if (wanted.size) fs.mkdirSync(dir, { recursive: true });
+  for (const [file, content] of wanted) {
+    if (fs.existsSync(file) && !isOurReference(file)) continue;
+    fs.writeFileSync(file, content, 'utf8');
+  }
+  if (fs.existsSync(dir) && listDir(dir).length === 0) fs.rmdirSync(dir);
+}
+
+/** Só apaga uma pasta de skill se tudo nela foi gerado pelo agentwsmmga: o SKILL.md com o nome esperado e as referências com o marcador. */
 function removeOurSkill(root: string, id: string, removed: string[]) {
   const dir = path.join(root, id);
   const file = path.join(dir, 'SKILL.md');
   try {
     const entries = fs.readdirSync(dir);
-    if (entries.length !== 1 || entries[0] !== 'SKILL.md') return;
+    if (!entries.includes('SKILL.md') || entries.some(e => e !== 'SKILL.md' && e !== REFERENCES)) return;
+    if (entries.includes(REFERENCES) && listDir(path.join(dir, REFERENCES)).length !== referenceFiles(dir).length) return;
     if (!fs.readFileSync(file, 'utf8').startsWith(`---\nname: ${id}\n`)) return;
     fs.rmSync(dir, { recursive: true });
     removed.push(dir);
@@ -133,7 +163,7 @@ export interface UninstallOptions {
 /**
  * Remove as skills e subagentes do agentwsmmga de um destino (global ou um projeto), em TODAS as pastas
  * de ambiente, mesmo as que não estão sendo geradas agora. Só apaga o que tem a cara de gerado pelo
- * agentwsmmga: pastas com outros arquivos além do SKILL.md, ou com outro name no frontmatter, ficam onde estão.
+ * agentwsmmga: pastas com arquivos do usuário (além do SKILL.md e das referências geradas), ou com outro name no frontmatter, ficam onde estão.
  */
 export function uninstall(options: UninstallOptions): string[] {
   const baseDir = baseDirFor(options.scope, options.dir, options.home);
@@ -178,6 +208,7 @@ export function generate(options: GenerateOptions): GenerateResult {
       const targetDir = path.join(root, agent.id);
       fs.mkdirSync(targetDir, { recursive: true });
       fs.writeFileSync(path.join(targetDir, 'SKILL.md'), renderSkill(agent), 'utf8');
+      writeReferences(targetDir, agent);
     }
   }
 

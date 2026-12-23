@@ -124,6 +124,32 @@ test('updateSkills mantém nome e tom de cada pack, mostra o diff e o rollback d
   assert.ok(fs.existsSync(legacy), 'nome antigo volta no rollback');
 });
 
+test('update de uma versão sem referências cria a pasta, e o rollback volta exatamente ao que era', () => {
+  seed();
+  const dir = path.join(home, '.claude', 'skills', 'agent-wsmmga-software-security');
+  const refs = path.join(dir, 'references');
+  fs.rmSync(refs, { recursive: true });
+  const report = updateSkills(home, findInstallations(home, []), backups);
+  assert.equal(report.created.filter(f => f.startsWith(refs)).length, 6);
+  assert.equal(fs.readdirSync(refs).length, 6);
+
+  rollback(backups);
+  assert.equal(fs.existsSync(refs), false);
+  assert.equal(fs.existsSync(path.join(dir, 'SKILL.md')), true);
+});
+
+test('referência alterada entra no backup e volta com o rollback', () => {
+  seed();
+  const file = path.join(home, '.claude', 'skills', 'agent-wsmmga-software-security', 'references', 'portao.md');
+  const old = read(file).split('\n')[0] + '\nversão anterior\n';
+  fs.writeFileSync(file, old);
+  const report = updateSkills(home, findInstallations(home, []), backups);
+  assert.deepEqual(report.changed, [file]);
+  assert.notEqual(read(file), old);
+  rollback(backups);
+  assert.equal(read(file), old);
+});
+
 test('updateSkills pula a instalação sem nome ou tom', () => {
   seed();
   const installs = findInstallations(home, []).map(i => i.pack === 'games' ? { ...i, name: undefined } : i);
