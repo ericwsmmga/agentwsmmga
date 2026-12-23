@@ -1,3 +1,15 @@
+# [1.16.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.15.0...v1.16.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* release só publica com testes verdes e painel recusa iframe ([201bb2d](https://github.com/ericwsmmga/agentwsmmga/commit/201bb2d5b799025f9001a9cea261358d00f8157e))
+
+
+### Features
+
+* portão de segurança com verificador e integridade de jogos ([3566275](https://github.com/ericwsmmga/agentwsmmga/commit/3566275d5bea0726f7650d549903d8b31dd890bd))
+
 # [1.15.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.14.0...v1.15.0) (2026-12-20)
 
 
