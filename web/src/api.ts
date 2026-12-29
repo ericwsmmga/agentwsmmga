@@ -81,7 +81,7 @@ export interface CaptureEvent {
 }
 export interface CapturedSession {
   tool: string; session: string; project: string; title: string; first: string; last: string;
-  counts: Record<string, number>; events: CaptureEvent[];
+  counts: Record<string, number>; agents: string[]; events: CaptureEvent[];
 }
 export interface Candidate {
   id: string; status: string; created: string; type: string; title: string; body: string; pack: string; project: string; reason: string;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Candidate, CaptureEvent, CaptureStatus, CapturedSession, HookStatus, Meta, api } from './api';
-import { Badge, Card, PackBadge, shortPath, when } from './ui';
+import { Badge, Card, PackBadge, shortName, shortPath, when } from './ui';
 
 /* ---------- eventos ---------- */
 
@@ -27,7 +27,7 @@ function describe(e: CaptureEvent): string {
     case 'session.end': return `sessão encerrada (${d.reason})`;
     case 'prompt.user': return `pedido do usuário · ${d.chars} caracteres${d.candidates ? ` · ${d.candidates} candidato(s)` : ''}`;
     case 'response.agent': return `resposta do agente · ${d.chars} caracteres`;
-    case 'skill.invoke': return `skill ${d.skill}`;
+    case 'skill.invoke': return `skill ${d.skill}${d.via === 'comando' ? ' · comando digitado' : ''}`;
     case 'subagent.start': return `delegou para ${d.agentType}${d.description ? ` · ${d.description}` : ''}`;
     case 'subagent.stop': return `${d.agentType} terminou`;
     case 'change.files': return `${d.tool} ${(d.files as string[]).join(', ')}`;
@@ -78,16 +78,38 @@ export function EventTimeline({ events }: { events: CaptureEvent[] }) {
 /** Sessões capturadas pelo journal (todas, não só as que usaram o agentwsmmga). */
 export function CapturedSessions({ sessions, home }: { sessions: CapturedSession[]; home?: string }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'todos' | 'com' | 'sem'>('todos');
   if (!sessions.length) return null;
+  // Só conversas de verdade: ignora a sessão da própria CLI e as abertas sem nenhum pedido.
+  const isChat = (s: CapturedSession) => s.tool !== 'agentwsmmga' && (s.counts['prompt.user'] ?? 0) > 0;
+  const chats = sessions.filter(isChat);
+  const withAgent = chats.filter(s => s.agents.length).length;
+  const options = [['todos', 'Todas'], ['com', `Com agente (${withAgent})`], ['sem', `Sem agente (${chats.length - withAgent})`]] as const;
+  const shown = filter === 'todos' ? sessions : chats.filter(s => (filter === 'com') === s.agents.length > 0);
   return (
     <Card className="p-3">
       <h3 className="mb-2 px-2 font-medium">🎙 Sessões capturadas <span className="text-sm font-normal text-zinc-500">· eventos recebidos por hook ou importados dos logs</span></h3>
+      {chats.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 px-2 text-sm">
+          <span><strong className="tabular-nums">{withAgent} de {chats.length}</strong> chats usaram agente ({Math.round((withAgent / chats.length) * 100)}%)</span>
+          <span className="ml-auto flex gap-1">
+            {options.map(([id, label]) => (
+              <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}
+                className={`rounded-md px-2 py-0.5 text-xs ${filter === id ? 'bg-zinc-100 text-zinc-900' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'}`}>{label}</button>
+            ))}
+          </span>
+        </div>
+      )}
+      {!shown.length && <p className="px-2 text-sm text-zinc-500">Nenhum chat neste filtro.</p>}
       <ul className="space-y-1">
-        {sessions.map(s => (
+        {shown.map(s => (
           <li key={`${s.tool}:${s.session}`} className="rounded-lg px-2 py-1.5 hover:bg-zinc-800/40">
             <button className="flex w-full flex-wrap items-center gap-2 text-left" onClick={() => setOpen(open === s.session ? null : s.session)}>
               <span className="text-sm">{s.title || s.session.slice(0, 8)}</span>
               <span className="text-xs text-zinc-500">{s.tool} · {shortPath(s.project, home)} · {when(s.last)}</span>
+              {isChat(s) && (s.agents.length
+                ? <span className="text-xs text-emerald-300" title={s.agents.join(', ')}>🧩 {s.agents.slice(0, 3).map(shortName).join(', ')}{s.agents.length > 3 ? ` +${s.agents.length - 3}` : ''}</span>
+                : <span className="text-xs text-zinc-500">sem agente</span>)}
               <span className="ml-auto"><EventCounts counts={s.counts} /></span>
             </button>
             {open === s.session && <div className="mt-2"><EventTimeline events={s.events} /></div>}

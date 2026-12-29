@@ -40,7 +40,7 @@ agentwsmmga memory add/status ────────────────�
 | `session.start` / `session.end` | `SessionStart` / `SessionEnd` | primeira linha | origem (`startup`, `resume`, `compact`...) ou motivo do fim |
 | `prompt.user` | `UserPromptSubmit` | mensagens do usuário | tamanho; trecho só com trechos ligados |
 | `response.agent` | `Stop` | — | tamanho; trecho só com trechos ligados |
-| `skill.invoke` | `PreToolUse` (`Skill`) | `tool_use` | nome e pack |
+| `skill.invoke` | `PreToolUse` (`Skill`) ou comando digitado (`/agent-wsmmga-...`) no `UserPromptSubmit` | `tool_use` ou `<command-name>` | nome, pack e `via: comando` quando digitado (sem os argumentos) |
 | `subagent.start` / `subagent.stop` | `PreToolUse` (`Agent`) / `SubagentStop` | `tool_use` | tipo, pack, descrição curta |
 | `change.files` | `PostToolUse` (`Edit`, `Write`...) | `tool_use` | **só o caminho** do arquivo |
 | `change.commit` | `PostToolUse` (`Bash` com `git commit`) | `tool_use` | assunto do commit |
@@ -95,7 +95,7 @@ agentwsmmga capture prune
 ## No painel
 
 - **Cabeçalho:** botão **Captura** com o estado, candidatos pendentes e falhas. Abre um menu para ligar e desligar, guardar trechos, instalar os hooks globais, importar os últimos 7 dias e ver as falhas.
-- **Atividade (Profissional):** cada sessão mostra os contadores dos eventos (pedidos, skills, delegações, arquivos, commits, compactações ⚡), e a seção **Sessões capturadas** lista todas as sessões do journal com a linha do tempo de cada uma e a fonte de cada evento (hook ou transcript).
+- **Atividade (Profissional):** cada sessão mostra os contadores dos eventos (pedidos, skills, delegações, arquivos, commits, compactações ⚡), e a seção **Sessões capturadas** lista todas as sessões do journal com a linha do tempo de cada uma e a fonte de cada evento (hook ou transcript). No topo dela aparece quantos chats usaram agente, com filtro **Com agente** e **Sem agente**. Sessões sem nenhum pedido ficam fora da conta.
 - **Memórias:** a **Caixa de entrada** no topo, e o selo **capturada** nas memórias que vieram dela.
 - **Agentes instalados:** cada local mostra se os hooks da captura estão instalados, com botão para instalar ou remover.
 

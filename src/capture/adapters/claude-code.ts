@@ -112,6 +112,28 @@ function lastPack(session: string): string {
   return skill ? String(skill.data.pack) : '';
 }
 
+/**
+ * Skill nossa chamada por comando digitado (/agent-wsmmga-...). O Claude Code carrega a skill direto, sem passar
+ * pela ferramenta Skill, então o único sinal é o próprio pedido: texto cru no hook, tags <command-*> no transcript.
+ */
+function typedSkill(text: string): { skill: string; args: string } | undefined {
+  const tagged = /^\s*<command-(?:message|name)>/.test(text)
+    ? /<command-name>\/?((?:agent-)?wsmmga-[a-z0-9-]+)<\/command-name>/.exec(text)
+    : null;
+  if (tagged) return { skill: tagged[1], args: (/<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1] ?? '').trim() };
+  const raw = /^\s*\/((?:agent-)?wsmmga-[a-z0-9-]+)(?=\s|$)([\s\S]*)$/.exec(text);
+  return raw ? { skill: raw[1], args: raw[2].trim() } : undefined;
+}
+
+function typedSkillEvent(base: Base, text: string, time: string, adapter: 'hook' | 'transcript'): CaptureEvent | undefined {
+  const typed = typedSkill(text);
+  if (!typed) return undefined;
+  const pack = packOf(typed.skill) ?? '';
+  // Chave pelo conteúdo (sem gravar os argumentos): o mesmo comando visto pelo hook e pelo transcript vira um evento só.
+  return make(base, 'skill.invoke', `comando:${hash(`${typed.skill}\n${typed.args}`)}`, time, { skill: typed.skill, pack, via: 'comando' }, adapter,
+    { actor: { type: 'agent', name: typed.skill, pack } });
+}
+
 function promptEvents(base: Base, text: string, time: string, adapter: 'hook' | 'transcript', options: { excerpts: boolean; extract: boolean }): CaptureEvent {
   const event = make(base, 'prompt.user', hash(text.slice(0, 2000)), time, { chars: text.length }, adapter, { actor: { type: 'user' } });
   if (options.excerpts) {
@@ -122,7 +144,7 @@ function promptEvents(base: Base, text: string, time: string, adapter: 'hook' | 
   if (options.extract) {
     const found = extractFromPrompt(text);
     if (found.length) {
-      const created = addCandidates(found, event, lastPack(base.session));
+      const created = addCandidates(found, event, packOf(typedSkill(text)?.skill ?? '') ?? lastPack(base.session));
       event.data.candidates = created.length;
     }
   }
@@ -154,7 +176,10 @@ export function hookEvents(payload: any, options: { excerpts: boolean; extract?:
     case 'SessionEnd':
       return withRef(make(base, 'session.end', time, time, { reason: String(payload.reason ?? 'other') }, 'hook'));
     case 'UserPromptSubmit':
-      return withRef(promptEvents(base, String(payload.prompt ?? ''), time, 'hook', { excerpts: options.excerpts, extract: options.extract ?? true }));
+      return [
+        ...withRef(promptEvents(base, String(payload.prompt ?? ''), time, 'hook', { excerpts: options.excerpts, extract: options.extract ?? true })),
+        ...withRef(typedSkillEvent(base, String(payload.prompt ?? ''), time, 'hook'))
+      ];
     case 'PreToolUse':
     case 'PostToolUse': {
       const tool = String(payload.tool_name ?? '');
@@ -262,6 +287,8 @@ async function importFile(file: string, options: { excerpts: boolean; extract: b
     } else if (entry.type === 'user' && !entry.isMeta && !entry.isCompactSummary) {
       const text = textOf(entry.message?.content);
       if (text && !/^\s*</.test(text)) events.push({ ...promptEvents(base, text, time, 'transcript', options), sourceRef: ref });
+      const typed = typedSkillEvent(base, text, time, 'transcript');
+      if (typed) events.push({ ...typed, sourceRef: ref });
     } else if (entry.type === 'assistant' && Array.isArray(entry.message?.content)) {
       for (const part of entry.message.content) {
         if (part?.type !== 'tool_use') continue;

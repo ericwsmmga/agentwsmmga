@@ -115,7 +115,14 @@ export interface CapturedSession {
   first: string;
   last: string;
   counts: Partial<Record<CaptureKind, number>>;
+  /** Skills e subagentes do agentwsmmga usados na sessão. Vazio = quem respondeu foi a ferramenta, sem persona. */
+  agents: string[];
   events: CaptureEvent[];
+}
+
+function agentsOf(events: CaptureEvent[]): string[] {
+  const names = events.map(e => String((e.kind === 'skill.invoke' ? e.data.skill : e.kind === 'subagent.start' ? e.data.agentType : '') ?? ''));
+  return [...new Set(names.filter(n => /^(?:agent-)?wsmmga-/.test(n)))].sort();
 }
 
 /** Sessões com eventos nos últimos `days` dias, da mais recente para a mais antiga. */
@@ -145,6 +152,7 @@ export function readSessions(options: { days?: number; session?: string; maxEven
       first: head.time,
       last: events[events.length - 1].time,
       counts,
+      agents: agentsOf(events),
       events: events.slice(-(options.maxEvents ?? 200))
     });
   }
