@@ -1,3 +1,10 @@
+## [1.16.1](https://github.com/ericwsmmga/agentwsmmga/compare/v1.16.0...v1.16.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* captura conta o agente chamado por comando digitado ([45fc918](https://github.com/ericwsmmga/agentwsmmga/commit/45fc918af742b7b411e53ad9ed88203d925b8ae2))
+
 # [1.16.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.15.0...v1.16.0) (2026-12-23)
 
 
