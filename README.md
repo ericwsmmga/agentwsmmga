@@ -278,3 +278,7 @@ Guia completo: [docs/game-pack.md](docs/game-pack.md).
 Neste ecossistema, o seu papel como humano muda de um "digitador de código" para um **Arquiteto Diretor**. 
 
 Você é o maestro dessa orquestra. Embora a IA crie o código, você detém o poder de veto. Você resolve conflitos entre agentes, fornece contexto de negócio que a máquina não possui e direciona a arquitetura de longo prazo. A equipe obedece a você, e o projeto cresce sob a sua visão.
+
+## 📄 Licença
+
+Distribuído sob a licença ISC. Veja o arquivo [LICENSE](LICENSE).
