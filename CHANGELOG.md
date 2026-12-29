@@ -1,3 +1,10 @@
+# [1.17.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.16.1...v1.17.0) (2026-12-29)
+
+
+### Features
+
+* regra de uso automático dos agentes por projeto ([0820ad8](https://github.com/ericwsmmga/agentwsmmga/commit/0820ad8cf3988c6f86ee66a17317801461aa05e2))
+
 ## [1.16.1](https://github.com/ericwsmmga/agentwsmmga/compare/v1.16.0...v1.16.1) (2026-12-29)
 
 
