@@ -45,6 +45,7 @@ const personas_1 = require("./personas");
 const command_1 = require("./server/command");
 const update_commands_1 = require("./cli/update-commands");
 const plan_commands_1 = require("./cli/plan-commands");
+const rule_commands_1 = require("./cli/rule-commands");
 const stats_commands_1 = require("./cli/stats-commands");
 var personas_2 = require("./personas");
 Object.defineProperty(exports, "buildAgents", { enumerable: true, get: function () { return personas_2.buildAgents; } });
@@ -74,6 +75,7 @@ function printHelp() {
     console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
     console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
     console.log('  agentwsmmga update [--check] [--skills-only] [--rollback]       Atualiza a CLI e gera as skills de novo');
+    console.log('  agentwsmmga rule install|status|remove                        Regra do projeto para o Claude Code chamar o agente certo sozinho');
     console.log('  agentwsmmga plan new|list|get|phase|verdict                   Planos do modo autônomo (.agentwsmmga/plans/)');
     console.log('  agentwsmmga stats                                             Taxa de acerto das personas (aprovado, ajustado, rejeitado)');
     console.log('  (use --help em cada comando para ver as opções)\n');
@@ -168,6 +170,8 @@ async function main() {
         return (0, update_commands_1.runUpdate)(args.slice(1), pkg.version);
     if (args[0] === 'plan')
         return (0, plan_commands_1.runPlan)(args.slice(1));
+    if (args[0] === 'rule')
+        return (0, rule_commands_1.runRule)(args.slice(1));
     if (args[0] === 'stats')
         return (0, stats_commands_1.runStats)(args.slice(1));
     if (args.includes('--help') || args.includes('-h')) {

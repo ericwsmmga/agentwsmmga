@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { removeRule } from './rule';
 import {
   Autonomy, LEGACY_SKILL_IDS, LEGACY_SUBAGENTS, Pack, Persona, REFERENCE_MARKER, SUBAGENTS, Subagent,
   buildAgents, packOf, renderReference, renderSkill, renderSubagent
@@ -158,6 +159,8 @@ export interface UninstallOptions {
   home?: string;
   /** Só os nomes da versão anterior (sem o pack). */
   legacyOnly?: boolean;
+  /** Mantém a regra de uso automático do projeto (na reinstalação limpa as skills voltam logo em seguida). */
+  keepRule?: boolean;
 }
 
 /**
@@ -178,6 +181,11 @@ export function uninstall(options: UninstallOptions): string[] {
     ? LEGACY_SUBAGENTS
     : listDir(agentsDir).filter(e => e.startsWith('wsmmga-') && e.endsWith('.md')).map(e => e.replace(/\.md$/, ''));
   subs.forEach(name => removeOurSubagent(agentsDir, name, removed));
+  // Sem as skills do projeto a regra perde o sentido; ela só existe no escopo de projeto.
+  if (options.scope === 'project' && !options.legacyOnly && !options.keepRule) {
+    const rule = removeRule(baseDir);
+    if (rule) removed.push(rule);
+  }
   return removed;
 }
 
@@ -195,7 +203,7 @@ export function generate(options: GenerateOptions): GenerateResult {
   const baseDir = baseDirFor(scope, options.dir, options.home);
   const agents = buildAgents(options.name || 'Usuário', options.tone || 'direto', packs, options.autonomy ?? 'autonoma');
   // Nomes antigos saem de todas as pastas de ambiente do destino, não só das que estão sendo geradas.
-  const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean });
+  const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean, keepRule: true });
 
   const skillRoots = new Map<string, Environment[]>();
   for (const env of envs) {

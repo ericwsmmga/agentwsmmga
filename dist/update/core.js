@@ -52,6 +52,7 @@ const generate_1 = require("../generate");
 const store_1 = require("../memory/store");
 const packs_1 = require("../packs");
 const personas_1 = require("../personas");
+const rule_1 = require("../rule");
 const scan_1 = require("../server/scan");
 exports.KEEP_BACKUPS = 5;
 /** Lê nome e tom da seção "Contexto do Usuário" de uma skill gerada. */
@@ -183,10 +184,13 @@ function readManifest(dir) {
     return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
 }
 /** Gera as skills de novo, um grupo por vez, com o nome e o tom de cada grupo; faz backup antes. */
-function updateSkills(home, installs, backupRoot = backupsRoot()) {
+function updateSkills(home, installs, backupRoot = backupsRoot(), ruleDirs = []) {
     const ready = installs.filter(i => i.name && i.tone);
     const skipped = installs.filter(i => !(i.name && i.tone));
-    const beforeFiles = ourFiles(home, ready);
+    // A regra de uso automático acompanha a versão, mas só onde o usuário já a criou.
+    const rules = [...new Set(ruleDirs)].map(dir => ({ dir, ...(0, rule_1.readRule)(dir) })).filter(r => r.state === 'nossa' && r.packs.length > 0);
+    const ruleFiles = rules.map(r => r.file);
+    const beforeFiles = [...ourFiles(home, ready), ...ruleFiles];
     const before = new Map(beforeFiles.map(f => [f, read(f)]));
     const backup = createBackup(beforeFiles, backupRoot);
     for (const i of ready) {
@@ -201,7 +205,9 @@ function updateSkills(home, installs, backupRoot = backupsRoot()) {
             home
         });
     }
-    const afterFiles = ourFiles(home, ready);
+    for (const r of rules)
+        (0, rule_1.installRule)(r.dir, r.packs);
+    const afterFiles = [...ourFiles(home, ready), ...ruleFiles];
     const created = afterFiles.filter(f => !before.has(f));
     const removed = beforeFiles.filter(f => !fs.existsSync(f));
     const changed = afterFiles.filter(f => before.has(f) && before.get(f) !== read(f));

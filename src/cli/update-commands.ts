@@ -274,7 +274,7 @@ export async function runUpdate(args: string[], currentVersion: string, override
     return;
   }
   await fillMissing(installs, yes);
-  const report = updateSkills(home, installs);
+  const report = updateSkills(home, installs, undefined, projects);
   if (json) return console.log(JSON.stringify(report, null, 2));
   printReport(report);
 }

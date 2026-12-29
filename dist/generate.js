@@ -44,6 +44,7 @@ exports.generate = generate;
 const fs = __importStar(require("fs"));
 const os = __importStar(require("os"));
 const path = __importStar(require("path"));
+const rule_1 = require("./rule");
 const personas_1 = require("./personas");
 exports.ENVIRONMENTS = {
     'claude-code': {
@@ -172,6 +173,12 @@ function uninstall(options) {
         ? personas_1.LEGACY_SUBAGENTS
         : listDir(agentsDir).filter(e => e.startsWith('wsmmga-') && e.endsWith('.md')).map(e => e.replace(/\.md$/, ''));
     subs.forEach(name => removeOurSubagent(agentsDir, name, removed));
+    // Sem as skills do projeto a regra perde o sentido; ela só existe no escopo de projeto.
+    if (options.scope === 'project' && !options.legacyOnly && !options.keepRule) {
+        const rule = (0, rule_1.removeRule)(baseDir);
+        if (rule)
+            removed.push(rule);
+    }
     return removed;
 }
 /** Subagentes dos packs escolhidos. */
@@ -188,7 +195,7 @@ function generate(options) {
     const baseDir = baseDirFor(scope, options.dir, options.home);
     const agents = (0, personas_1.buildAgents)(options.name || 'Usuário', options.tone || 'direto', packs, options.autonomy ?? 'autonoma');
     // Nomes antigos saem de todas as pastas de ambiente do destino, não só das que estão sendo geradas.
-    const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean });
+    const removed = uninstall({ scope, dir: options.dir, home: options.home, legacyOnly: !options.clean, keepRule: true });
     const skillRoots = new Map();
     for (const env of envs) {
         const root = skillRootFor(env, scope, baseDir);

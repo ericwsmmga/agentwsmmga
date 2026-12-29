@@ -10,6 +10,7 @@ import { AUTONOMY_MODES, Autonomy, PACKS, PACK_LABELS, Pack, isAutonomy, parsePa
 import { runUi } from './server/command';
 import { runUpdate } from './cli/update-commands';
 import { runPlan } from './cli/plan-commands';
+import { runRule } from './cli/rule-commands';
 import { runStats } from './cli/stats-commands';
 
 export { buildAgents, parsePacks } from './personas';
@@ -50,6 +51,7 @@ function printHelp() {
   console.log('  agentwsmmga ui [--port 4545]                                  Abre o painel local dos agentes');
   console.log('  agentwsmmga capture status|on|off|install|import|inbox        Captura de sessões (local, opt-in)');
   console.log('  agentwsmmga update [--check] [--skills-only] [--rollback]       Atualiza a CLI e gera as skills de novo');
+  console.log('  agentwsmmga rule install|status|remove                        Regra do projeto para o Claude Code chamar o agente certo sozinho');
   console.log('  agentwsmmga plan new|list|get|phase|verdict                   Planos do modo autônomo (.agentwsmmga/plans/)');
   console.log('  agentwsmmga stats                                             Taxa de acerto das personas (aprovado, ajustado, rejeitado)');
   console.log('  (use --help em cada comando para ver as opções)\n');
@@ -139,6 +141,7 @@ async function main() {
   if (args[0] === 'capture') return runCapture(args.slice(1));
   if (args[0] === 'update') return runUpdate(args.slice(1), pkg.version);
   if (args[0] === 'plan') return runPlan(args.slice(1));
+  if (args[0] === 'rule') return runRule(args.slice(1));
   if (args[0] === 'stats') return runStats(args.slice(1));
 
   if (args.includes('--help') || args.includes('-h')) {
