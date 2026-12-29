@@ -288,6 +288,34 @@ test('importTranscripts lê os logs, acha compactação, ignora o desconhecido e
   assert.deepEqual(await importTranscripts({ claudeHome: tmp(), days: 7 }), { files: 0, sessions: 0, events: 0, skipped: 0, errors: 0 });
 });
 
+test('comando digitado conta como uso do agente, sem duplicar entre hook e transcript', async () => {
+  writeGlobalCapture({ enabled: true });
+  const submit = (prompt, session = 's1') => hookEvents({ hook_event_name: 'UserPromptSubmit', session_id: session, cwd: project, prompt }, { excerpts: false, extract: false });
+  const [prompt, skill] = submit('/agent-wsmmga-software-dev implementar o login secreto');
+  assert.equal(prompt.kind, 'prompt.user');
+  assert.deepEqual([skill.kind, skill.data], ['skill.invoke', { skill: 'agent-wsmmga-software-dev', pack: 'software', via: 'comando' }]);
+  assert.doesNotMatch(JSON.stringify(skill), /login secreto/, 'os argumentos não são gravados');
+  // Só o comando no começo: no meio da frase quem chama é a ferramenta Skill; os outros comandos não são nossos.
+  for (const text of ['usa a /agent-wsmmga-software-dev', '/compact', '/agent-wsmmga-software-dev/arquivo.md', 'oi']) assert.equal(submit(text).length, 1, text);
+
+  const claudeHome = tmp();
+  const dir = path.join(claudeHome, 'projects', 'p1');
+  fs.mkdirSync(dir, { recursive: true });
+  const user = (sessionId, content) => JSON.stringify({ type: 'user', sessionId, cwd: project, timestamp: new Date().toISOString(), message: { content } });
+  const tagged = '<command-message>agent-wsmmga-software-dev</command-message>\n<command-name>/agent-wsmmga-software-dev</command-name>\n<command-args>implementar o login secreto</command-args>';
+  fs.writeFileSync(path.join(dir, 's1.jsonl'), user('s1', tagged));
+  fs.writeFileSync(path.join(dir, 's2.jsonl'), user('s2', tagged));
+  fs.writeFileSync(path.join(dir, 's3.jsonl'), user('s3', 'conversa normal'));
+  runHook(JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 's1', cwd: project, prompt: '/agent-wsmmga-software-dev implementar o login secreto' }));
+  await importTranscripts({ claudeHome, days: 7 });
+
+  const of = id => readSessions({ session: id })[0];
+  assert.equal(of('s1').counts['skill.invoke'], 1, 'hook e transcript viram um evento só');
+  assert.equal(of('s2').counts['skill.invoke'], 1, 'a importação recupera os chats antigos');
+  assert.deepEqual(of('s2').agents, ['agent-wsmmga-software-dev']);
+  assert.deepEqual(of('s3').agents, [], 'chat sem agente');
+});
+
 /* ---------- caixa de entrada e Memory Engine ---------- */
 
 test('caixa de entrada: promove como proposta com origem, descarta, respeita escopo e duplicata', () => {

@@ -133,6 +133,10 @@ function recordError(stage, error, context = {}) {
 function readErrors(limit = 20) {
     return readLines(errorsFile()).slice(-limit).reverse();
 }
+function agentsOf(events) {
+    const names = events.map(e => String((e.kind === 'skill.invoke' ? e.data.skill : e.kind === 'subagent.start' ? e.data.agentType : '') ?? ''));
+    return [...new Set(names.filter(n => /^(?:agent-)?wsmmga-/.test(n)))].sort();
+}
 /** Sessões com eventos nos últimos `days` dias, da mais recente para a mais antiga. */
 function readSessions(options = {}) {
     const since = Date.now() - (options.days ?? 7) * 86_400_000;
@@ -164,6 +168,7 @@ function readSessions(options = {}) {
             first: head.time,
             last: events[events.length - 1].time,
             counts,
+            agents: agentsOf(events),
             events: events.slice(-(options.maxEvents ?? 200))
         });
     }
