@@ -22,7 +22,7 @@
     "agents",
     "cli"
   ],
-  "author": "",
+  "author": "Eric William da Silva Marques",
   "license": "ISC",
   "devDependencies": {
     "@types/node": "^20.0.0",
