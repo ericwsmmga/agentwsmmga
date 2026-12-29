@@ -133,6 +133,20 @@ agentwsmmga --env claude-code,gemini --scope project --name "Seu Nome" --tone di
 agentwsmmga --env claude-code --pack games --name "Seu Nome" --tone direto
 ```
 
+#### Uso automático no projeto (Claude Code)
+
+Para não precisar digitar `/agent-wsmmga-...`, crie a regra na pasta do projeto:
+
+```bash
+agentwsmmga rule install --pack software    # ou games, ou software,games
+agentwsmmga rule status                     # existe? está em dia?
+agentwsmmga rule remove
+```
+
+Ela diz ao Claude Code qual agente chamar para cada tipo de pedido: ideia nova vai para o PO (ou GD), código vai para o Dev, revisão vai para o Review. Pergunta rápida e comando simples continuam sem agente, e ajuste pequeno não passa pelo plano nem pelas paradas. O que você pedir na hora vale mais que a regra.
+
+A regra fica em `.claude/rules/agentwsmmga.md`; o `CLAUDE.md` e o `AGENTS.md` do projeto não são alterados. Inclua o arquivo no commit para ela valer também nas worktrees. O `agentwsmmga update` rodado no projeto (ou com `--dir`) mantém a regra em dia, e remover as skills do projeto pelo painel também a remove. É uma instrução, não uma trava: o Claude decide pela leitura do pedido, e a aba Atividade mostra quantos chats usaram agente.
+
 Ao gerar de novo, a CLI remove as skills com os nomes antigos (sem o pack, ex.: `agent-wsmmga-dev`) de todas as pastas de ambiente daquele destino (`.claude`, `.gemini`, `.agents`), mas só as que ela mesma criou.
 
 Para reinstalar do zero (por exemplo, para tirar um pack ou um ambiente que você não usa mais), use `--clean`: a CLI remove tudo o que ela gerou naquele destino, em todos os ambientes, e gera só o que foi pedido:

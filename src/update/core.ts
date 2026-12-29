@@ -4,6 +4,7 @@ import { Environment, Scope, baseDirFor, generate, referenceFiles, skillRootFor 
 import { globalBaseDir } from '../memory/store';
 import { Pack, toPack } from '../packs';
 import { Autonomy, autonomyFromLabel } from '../personas';
+import { installRule, readRule } from '../rule';
 import { scanInstalled } from '../server/scan';
 
 /** Uma instalação de um pack num destino: mesmo escopo, mesma pasta, mesmo pack. */
@@ -172,11 +173,15 @@ function readManifest(dir: string): Manifest {
 }
 
 /** Gera as skills de novo, um grupo por vez, com o nome e o tom de cada grupo; faz backup antes. */
-export function updateSkills(home: string, installs: Installation[], backupRoot = backupsRoot()): UpdateReport {
+export function updateSkills(home: string, installs: Installation[], backupRoot = backupsRoot(), ruleDirs: string[] = []): UpdateReport {
   const ready = installs.filter(i => i.name && i.tone);
   const skipped = installs.filter(i => !(i.name && i.tone));
 
-  const beforeFiles = ourFiles(home, ready);
+  // A regra de uso automático acompanha a versão, mas só onde o usuário já a criou.
+  const rules = [...new Set(ruleDirs)].map(dir => ({ dir, ...readRule(dir) })).filter(r => r.state === 'nossa' && r.packs.length > 0);
+  const ruleFiles = rules.map(r => r.file);
+
+  const beforeFiles = [...ourFiles(home, ready), ...ruleFiles];
   const before = new Map(beforeFiles.map(f => [f, read(f)]));
   const backup = createBackup(beforeFiles, backupRoot);
 
@@ -193,7 +198,9 @@ export function updateSkills(home: string, installs: Installation[], backupRoot 
     });
   }
 
-  const afterFiles = ourFiles(home, ready);
+  for (const r of rules) installRule(r.dir, r.packs);
+
+  const afterFiles = [...ourFiles(home, ready), ...ruleFiles];
   const created = afterFiles.filter(f => !before.has(f));
   const removed = beforeFiles.filter(f => !fs.existsSync(f));
   const changed = afterFiles.filter(f => before.has(f) && before.get(f) !== read(f));

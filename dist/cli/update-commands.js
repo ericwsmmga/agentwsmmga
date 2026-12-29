@@ -307,7 +307,7 @@ async function runUpdate(args, currentVersion, overrides = {}) {
         return;
     }
     await fillMissing(installs, yes);
-    const report = (0, core_1.updateSkills)(home, installs);
+    const report = (0, core_1.updateSkills)(home, installs, undefined, projects);
     if (json)
         return console.log(JSON.stringify(report, null, 2));
     printReport(report);
