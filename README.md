@@ -145,6 +145,8 @@ agentwsmmga rule remove
 
 Ela diz ao Claude Code qual agente chamar para cada tipo de pedido: ideia nova vai para o PO (ou GD), código vai para o Dev, revisão vai para o Review. Pergunta rápida e comando simples continuam sem agente, e ajuste pequeno não passa pelo plano nem pelas paradas. O que você pedir na hora vale mais que a regra.
 
+A mesma regra cuida das decisões do projeto, com ou sem agente: antes de trabalhar, o Claude lê o `.agentwsmmga/INDEX.md`; quando você fecha uma decisão importante, ele a registra como **proposta** e, no fim da tarefa, pergunta quais aprovar.
+
 A regra fica em `.claude/rules/agentwsmmga.md`; o `CLAUDE.md` e o `AGENTS.md` do projeto não são alterados. Inclua o arquivo no commit para ela valer também nas worktrees. O `agentwsmmga update` rodado no projeto (ou com `--dir`) mantém a regra em dia, e remover as skills do projeto pelo painel também a remove. É uma instrução, não uma trava: o Claude decide pela leitura do pedido, e a aba Atividade mostra quantos chats usaram agente.
 
 Ao gerar de novo, a CLI remove as skills com os nomes antigos (sem o pack, ex.: `agent-wsmmga-dev`) de todas as pastas de ambiente daquele destino (`.claude`, `.gemini`, `.agents`), mas só as que ela mesma criou.

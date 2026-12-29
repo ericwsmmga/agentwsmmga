@@ -27,6 +27,26 @@ const ROUTES: Record<Pack, string[]> = {
   ]
 };
 
+const MEMORY_TYPES_BY_PACK: Record<Pack, string[]> = {
+  software: ['decision', 'business-rule', 'preference', 'repo-knowledge'],
+  games: ['decision', 'game-design', 'tuning', 'preference', 'repo-knowledge']
+};
+
+/** Decisões do projeto: vale com ou sem agente ativo, para a conversa sem persona também ler e registrar. */
+function memorySection(packs: Pack[]): string {
+  const types = [...new Set(packs.flatMap(p => MEMORY_TYPES_BY_PACK[p]))].join('|');
+  const pack = packs.length > 1 ? `<${packs.join('|')}>` : packs[0];
+  return `## Decisões do projeto (com ou sem agente)
+
+- Antes de trabalho no projeto, leia \`.agentwsmmga/INDEX.md\`, se existir, e abra com \`agentwsmmga memory get <id>\` só o que tocar na tarefa. Decisão aprovada vale como regra do projeto, e a marcada com [proposta] ainda não; se o pedido ou o código contrariar uma, avise antes de seguir. Pergunta rápida não precisa disso.
+- Quando o usuário fechar uma decisão importante (arquitetura, stack, regra de negócio, padrão de código, critério, mecânica, número de balanceamento), registre na hora, sem esperar ele pedir:
+  \`agentwsmmga memory add --pack ${pack} --type <${types}> --title "<título curto>" --body "<decisão e motivo, em até 5 linhas>" --source "conversa AAAA-MM-DD: <assunto>"\`
+  Se ela substituir outra, acrescente \`--supersedes <id>\`.
+- Não registre ideia solta, dúvida, detalhe de uma tarefa só nem o que o código já mostra. Nunca grave senha, chave ou dado pessoal.
+- A decisão nasce como proposta. No fim da tarefa, liste as novas e pergunte quais aprovar (\`agentwsmmga memory status <id> approved\`); nunca aprove sem o ok do usuário.
+- Inclua \`.agentwsmmga/\` no commit da tarefa. Se a skill ativa já tem instruções de memória, siga as dela, sem registrar duas vezes. Se o comando \`agentwsmmga\` não existir, siga sem ele.`;
+}
+
 const TITLES: Record<Pack, string> = { software: 'Software', games: 'Jogo' };
 
 export function renderRule(packs: Pack[]): string {
@@ -48,6 +68,8 @@ Responda direto, sem agente, quando for pergunta rápida, explicação, status, 
 - O que o usuário pedir na hora vale mais que esta regra: outro agente, ou nenhum.
 - Se você é um subagente, ignore esta regra e faça só a sua tarefa.
 - Se a skill não estiver instalada, siga normalmente e avise uma vez.
+
+${memorySection(ordered)}
 `;
 }
 
