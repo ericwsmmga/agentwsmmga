@@ -34,6 +34,26 @@ test('a regra só cita skills que existem no pack escolhido', () => {
   }
 });
 
+test('o comando de memória que a regra cita funciona e grava só uma proposta', () => {
+  for (const packs of [['software'], ['games'], ['software', 'games']]) {
+    const command = /`agentwsmmga (memory add [^`]+)`/.exec(renderRule(packs))[1];
+    const pack = packs[packs.length - 1];
+    const types = /--type <([^>]+)>/.exec(command)[1].split('|');
+    for (const type of types) {
+      const filled = command.replace(/--pack \S+/, `--pack ${pack}`).replace(/--type <[^>]+>/, `--type ${type}`)
+        .replace('<título curto>', `Título ${packs} ${type}`).replace(/<decisão[^>]*>/, `Corpo ${packs} ${type}`);
+      const args = [...filled.matchAll(/"([^"]*)"|(\S+)/g)].map(m => m[1] ?? m[2]);
+      const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'dist', 'index.js'), ...args],
+        { encoding: 'utf8', cwd: project, env: { ...process.env, HOME: home, AGENTWSMMGA_HOME: path.join(base, 'dados') } });
+      assert.equal(run.status, 0, `${packs} ${type}: ${run.stderr}`);
+    }
+  }
+  const files = fs.readdirSync(path.join(project, '.agentwsmmga', 'memory'), { recursive: true }).filter(f => String(f).endsWith('.md'));
+  assert.ok(files.length >= 13);
+  for (const f of files) assert.match(read(path.join(project, '.agentwsmmga', 'memory', String(f))), /status: "?proposed/);
+  assert.ok(fs.existsSync(path.join(project, '.agentwsmmga', 'INDEX.md')));
+});
+
 test('installRule cria, é idempotente, troca de pack e não toca em CLAUDE.md nem AGENTS.md', () => {
   write(path.join(project, 'AGENTS.md'), 'minhas regras');
   assert.equal(readRule(project).state, 'ausente');

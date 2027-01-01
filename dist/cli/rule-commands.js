@@ -44,7 +44,8 @@ function printRuleHelp() {
     console.log(`
 Uso: agentwsmmga rule <install|status|remove> [opções]
 
-Regra curta que faz o Claude Code chamar o agente certo sozinho neste projeto, sem você digitar o comando.
+Regra curta que faz o Claude Code chamar o agente certo sozinho neste projeto, sem você digitar o comando,
+e ler e registrar as decisões do projeto em .agentwsmmga/ (sempre como proposta, até você aprovar).
 Fica em .claude/rules/agentwsmmga.md; o CLAUDE.md e o AGENTS.md não são alterados.
 
   install --pack <lista>   Cria ou atualiza a regra (software, games ou os dois). Sem --pack, mantém os packs da regra atual
