@@ -1,3 +1,10 @@
+# [1.18.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.17.0...v1.18.0) (2027-01-01)
+
+
+### Features
+
+* regra do projeto lê e registra as decisões ([e83d7a2](https://github.com/ericwsmmga/agentwsmmga/commit/e83d7a2ef889bf35cbd0c4733f2346d548cbb066))
+
 # [1.17.0](https://github.com/ericwsmmga/agentwsmmga/compare/v1.16.1...v1.17.0) (2026-12-29)
 
 
